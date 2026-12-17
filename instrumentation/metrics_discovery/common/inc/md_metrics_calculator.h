@@ -19,9 +19,9 @@ SPDX-License-Identifier: MIT
 #include "md_metric.h"
 #include "md_information.h"
 #include "md_equation.h"
-#include "md_types.h"
 #include "md_utils.h"
 
+#include <algorithm>
 #include <cstring>
 #include <limits>
 #include <stack>
@@ -115,7 +115,7 @@ namespace MetricsDiscoveryInternal
             , m_savedReportPresent( false )
             , m_multipleSymbols( false )
         {
-            constexpr size_t acceptableSymbolsSize = 19;
+            constexpr size_t acceptableSymbolsSize = 20;
 
             constexpr std::array<std::pair<const char*, const bool>, acceptableSymbolsSize> acceptableSymbols = {
                 { { "EuCoresTotalCount", true },
@@ -131,6 +131,7 @@ namespace MetricsDiscoveryInternal
                     { "L3BankTotalCount", true },
                     { "L3NodeTotalCount", true },
                     { "SqidiTotalCount", true },
+                    { "CxlTotalCount", true },
                     { "ComputeEngineTotalCount", true },
                     { "CopyEngineTotalCount", true },
                     { "ColorPipeTotalCount", true },
@@ -540,7 +541,7 @@ namespace MetricsDiscoveryInternal
             if( contextIdIdx != -1 )
             {
                 // Value stored to handle PreviousContextId information and context filtering
-                m_contextIdPrev = outValues[contextIdIdx].ValueUInt64;
+                m_contextIdPrev = CastToUInt64( outValues[contextIdIdx] );
             }
         }
 
@@ -574,9 +575,12 @@ namespace MetricsDiscoveryInternal
             IInformation_1_0* information = metricSet.GetInformation( static_cast<uint32_t>( contextIdIdx ) );
             const uint32_t    apiMask     = metricSet.GetParams()->ApiMask;
 
+            outValue.ValueType   = VALUE_TYPE_UINT64;
+            outValue.ValueUInt64 = 0ULL;
+
             ReadSingleInformation( rawData, information, apiMask, &outValue );
 
-            m_contextIdPrev = outValue.ValueUInt64;
+            m_contextIdPrev = CastToUInt64( outValue );
         }
 
         //////////////////////////////////////////////////////////////////////////////
@@ -610,9 +614,12 @@ namespace MetricsDiscoveryInternal
             IInformation_1_0* information = metricSet.GetInformation( static_cast<uint32_t>( informationIndex ) );
             const uint32_t    apiMask     = metricSet.GetParams()->ApiMask;
 
+            outValue.ValueType   = VALUE_TYPE_UINT64;
+            outValue.ValueUInt64 = 0ULL;
+
             ReadSingleInformation( rawData, information, apiMask, &outValue );
 
-            return outValue.ValueUInt64;
+            return CastToUInt64( outValue );
         }
 
         //////////////////////////////////////////////////////////////////////////////
@@ -660,16 +667,18 @@ namespace MetricsDiscoveryInternal
             else
             {
                 outValue->ValueUInt64 = 0ULL;
+                outValue->ValueType   = VALUE_TYPE_UINT64;
             }
 
             if( informationParams.InfoType == INFORMATION_TYPE_FLAG )
             {
+                outValue->ValueBool = CastToBoolean( *outValue );
                 outValue->ValueType = VALUE_TYPE_BOOL;
-                outValue->ValueBool = ( outValue->ValueUInt64 != 0ULL );
             }
             else
             {
-                outValue->ValueType = VALUE_TYPE_UINT64;
+                outValue->ValueUInt64 = CastToUInt64( *outValue );
+                outValue->ValueType   = VALUE_TYPE_UINT64;
             }
         }
 
@@ -1340,12 +1349,11 @@ namespace MetricsDiscoveryInternal
 
                     case EQUATION_ELEM_RD_40BIT_CNTR:
                     {
-                        TLargeInteger largeValue;
-                        largeValue.u.LowPart   = *( (const uint32_t*) ( rawReport + element.ReadParams.ByteOffset ) );
-                        largeValue.u.HighPart  = (int32_t) *( (const uint8_t*) ( rawReport + element.ReadParams.ByteOffsetExt ) );
-                        typedValue.ValueUInt64 = static_cast<uint64_t>( largeValue.QuadPart );
-                        typedValue.ValueType   = VALUE_TYPE_UINT64;
-                        isValid                = EquationStackPush( m_readEquationStack, typedValue, algorithmCheck );
+                        const uint64_t lowPart  = *( (const uint32_t*) ( rawReport + element.ReadParams.ByteOffset ) );
+                        const uint64_t highPart = *( (const uint8_t*) ( rawReport + element.ReadParams.ByteOffsetExt ) );
+                        typedValue.ValueUInt64  = ( highPart << 32 ) | lowPart;
+                        typedValue.ValueType    = VALUE_TYPE_UINT64;
+                        isValid                 = EquationStackPush( m_readEquationStack, typedValue, algorithmCheck );
                         break;
                     }
 
@@ -1603,16 +1611,15 @@ namespace MetricsDiscoveryInternal
 
                     case EQUATION_ELEM_RD_40BIT_CNTR:
                     {
-                        TLargeInteger largeValue;
-                        largeValue.u.LowPart       = *( (const uint32_t*) ( pRawReportPrev + element.ReadParams.ByteOffset ) );
-                        largeValue.u.HighPart      = (int32_t) *( (const uint8_t*) ( pRawReportPrev + element.ReadParams.ByteOffsetExt ) );
-                        typedValuePrev.ValueUInt64 = static_cast<uint64_t>( largeValue.QuadPart );
-                        typedValuePrev.ValueType   = VALUE_TYPE_UINT64;
+                        const uint64_t lowPartPrev  = *( (const uint32_t*) ( pRawReportPrev + element.ReadParams.ByteOffset ) );
+                        const uint64_t highPartPrev = *( (const uint8_t*) ( pRawReportPrev + element.ReadParams.ByteOffsetExt ) );
+                        typedValuePrev.ValueUInt64  = ( highPartPrev << 32 ) | lowPartPrev;
+                        typedValuePrev.ValueType    = VALUE_TYPE_UINT64;
 
-                        largeValue.u.LowPart       = *( (const uint32_t*) ( pRawReportLast + element.ReadParams.ByteOffset ) );
-                        largeValue.u.HighPart      = (int32_t) *( (const uint8_t*) ( pRawReportLast + element.ReadParams.ByteOffsetExt ) );
-                        typedValueLast.ValueUInt64 = static_cast<uint64_t>( largeValue.QuadPart );
-                        typedValueLast.ValueType   = VALUE_TYPE_UINT64;
+                        const uint64_t lowPartLast  = *( (const uint32_t*) ( pRawReportLast + element.ReadParams.ByteOffset ) );
+                        const uint64_t highPartLast = *( (const uint8_t*) ( pRawReportLast + element.ReadParams.ByteOffsetExt ) );
+                        typedValueLast.ValueUInt64  = ( highPartLast << 32 ) | lowPartLast;
+                        typedValueLast.ValueType    = VALUE_TYPE_UINT64;
 
                         typedValue = CalculateDeltaFunction( readDeltaFunction, typedValueLast, typedValuePrev );
                         isValid    = EquationStackPush( m_readEquationAndDeltaStack, typedValue, algorithmCheck );

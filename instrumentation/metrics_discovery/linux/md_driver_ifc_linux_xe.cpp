@@ -14,28 +14,19 @@ SPDX-License-Identifier: MIT
 #include "md_driver_ifc_linux_xe.h"
 #include "md_adapter.h"
 #include "md_metrics_device.h"
+#include "md_metric_set.h"
 #include "md_oa_concurrent_group.h"
 #include "md_euss_concurrent_group.h"
-#include "md_metric_set.h"
 #include "md_utils.h"
 
-#include <cmath>
 #include <cstring>
-#include <inttypes.h> // for PRIu64 (printing uint64_t)
-#include <errno.h>
-#include <array>
 #include <vector>
 #include <string>
 #include <functional> // for std::hash
 #include <algorithm>  // for std::find, std::remove
-#include <iomanip>
-#include <sstream>
-#include <regex>
 
-#include <sys/stat.h>
-#include <sys/sysmacros.h> // for major, minor
+#include <errno.h>
 #include <fcntl.h>
-#include <dirent.h>
 #include <poll.h>
 #include <unistd.h> // close, write, read
 
@@ -562,18 +553,17 @@ namespace MetricsDiscoveryInternal
     //////////////////////////////////////////////////////////////////////////////
     TCompletionCode CDriverInterfaceLinuxXe::OpenOaStream( COAConcurrentGroup& oaConcurrentGroup, const uint32_t oaMetricSetId, const uint32_t timerPeriodExponent, uint32_t bufferSize )
     {
-        TCompletionCode ret                    = CC_ERROR_GENERAL;
-        int32_t         oaEventFd              = -1;
-        uint32_t        requiredEngineInstance = -1;
-        uint32_t        oaReportType           = GetOaReportType( oaConcurrentGroup.GetIoMetricSet()->GetReportType() );
-        const auto      oaBufferType           = oaConcurrentGroup.GetOaBufferType();
-        const bool      isOamRequested         = IsOamRequested( oaReportType, oaBufferType );
-        auto&           metricsDevice          = oaConcurrentGroup.GetMetricsDevice();
-        const uint32_t  subDeviceIndex         = metricsDevice.GetSubDeviceIndex();
-        auto            subDevices             = metricsDevice.GetAdapter().GetSubDevices();
-        auto            engine                 = TEngineParamsLatest{};
-        auto            param                  = drm_xe_observation_param{};
-        uint32_t        currentIndex           = 0;
+        TCompletionCode ret            = CC_ERROR_GENERAL;
+        int32_t         oaEventFd      = -1;
+        uint32_t        oaReportType   = GetOaReportType( oaConcurrentGroup.GetIoMetricSet()->GetReportType() );
+        const auto      oaBufferType   = oaConcurrentGroup.GetOaBufferType();
+        const bool      isOamRequested = IsOamRequested( oaReportType, oaBufferType );
+        auto&           metricsDevice  = oaConcurrentGroup.GetMetricsDevice();
+        const uint32_t  subDeviceIndex = metricsDevice.GetSubDeviceIndex();
+        auto&           subDevices     = metricsDevice.GetAdapter().GetSubDevices();
+        uint32_t        oaUnit         = static_cast<uint32_t>( -1 );
+        auto            param          = drm_xe_observation_param{};
+        uint32_t        currentIndex   = 0;
 
         drm_xe_ext_set_property properties[DRM_XE_OA_PROPERTY_WAIT_NUM_REPORTS - DRM_XE_OA_EXTENSION_SET_PROPERTY] = {};
 
@@ -602,38 +592,42 @@ namespace MetricsDiscoveryInternal
         {
             if( m_xeObservationCapabilities.IsOamSagSupported && oaBufferType == GTDI_OA_BUFFER_TYPE_OAM_SAG )
             {
-                requiredEngineInstance = DRM_XE_ENGINE_INSTANCE_GSC;
+                ret = subDevices.GetClassOaUnit( subDeviceIndex, DRM_XE_ENGINE_CLASS_GSC, 0, oaUnit );
             }
             else
             {
-                const uint32_t oamBufferSlice = static_cast<uint32_t>( oaBufferType ) - GTDI_OA_BUFFER_TYPE_OAM_SLICE_0;
-                if( oamBufferSlice == static_cast<uint32_t>( -1 ) )
+                if( oaBufferType < GTDI_OA_BUFFER_TYPE_OAM_SLICE_0 )
                 {
-                    MD_LOG_A( m_adapterId, LOG_ERROR, "ERROR: Incorrect oa buffer type for OAM. oaBufferType: %d, oamBufferSlice: %d", static_cast<uint32_t>( oaBufferType ), oamBufferSlice );
+                    MD_LOG_A( m_adapterId, LOG_ERROR, "ERROR: Incorrect oa buffer type for OAM. oaBufferType: %d", static_cast<uint32_t>( oaBufferType ) );
                     return CC_ERROR_INVALID_PARAMETER;
                 }
 
-                uint32_t baseEngineInstance = 0;
-                ret                         = GetOamBaseEngineInstance( subDevices, subDeviceIndex, DRM_XE_ENGINE_CLASS_VIDEO_ENHANCE, baseEngineInstance );
-                MD_CHECK_CC_RET_A( m_adapterId, ret );
+                const uint32_t oamBufferSlice = static_cast<uint32_t>( oaBufferType ) - GTDI_OA_BUFFER_TYPE_OAM_SLICE_0;
 
-                requiredEngineInstance = baseEngineInstance + oamBufferSlice;
+                ret = subDevices.GetClassOaUnit( subDeviceIndex, DRM_XE_ENGINE_CLASS_VIDEO_ENHANCE, oamBufferSlice, oaUnit );
             }
         }
         else if( m_xeObservationCapabilities.IsOaMertSupported && oaBufferType == GTDI_OA_BUFFER_TYPE_MERT )
         {
-            requiredEngineInstance = DRM_XE_ENGINE_INSTANCE_MERT;
+            ret = subDevices.GetClassOaUnit( subDeviceIndex, DRM_XE_ENGINE_CLASS_MERT, 0, oaUnit );
+        }
+        else
+        {
+            ret = subDevices.GetClassOaUnit( subDeviceIndex, DRM_XE_ENGINE_CLASS_RENDER, 0, oaUnit );
+            if( ret != CC_OK )
+            {
+                ret = subDevices.GetClassOaUnit( subDeviceIndex, DRM_XE_ENGINE_CLASS_COMPUTE, 0, oaUnit );
+            }
         }
 
-        ret = subDevices.GetTbsEngineParams( subDeviceIndex, engine, requiredEngineInstance, isOamRequested );
         if( ret != CC_OK )
         {
-            MD_LOG_A( m_adapterId, LOG_ERROR, "Error: No requested engine found, unable to open tbs on sub device. subDeviceIndex: %d, isOam: %d", subDeviceIndex, isOamRequested );
+            MD_LOG_A( m_adapterId, LOG_ERROR, "Error: No requested OA unit found, unable to open tbs on sub device. subDeviceIndex: %u, oaBufferType: %u, isOam: %d", subDeviceIndex, static_cast<uint32_t>( oaBufferType ), isOamRequested );
             return CC_ERROR_NOT_SUPPORTED;
         }
 
         // Standard tbs properties.
-        addProperty( DRM_XE_OA_PROPERTY_OA_UNIT_ID, engine.OaUnit );
+        addProperty( DRM_XE_OA_PROPERTY_OA_UNIT_ID, oaUnit );
         addProperty( DRM_XE_OA_PROPERTY_SAMPLE_OA, true );
         addProperty( DRM_XE_OA_PROPERTY_OA_METRIC_SET, oaMetricSetId );
         addProperty( DRM_XE_OA_PROPERTY_OA_FORMAT, oaReportType );
@@ -665,7 +659,7 @@ namespace MetricsDiscoveryInternal
         param.observation_op   = DRM_XE_OBSERVATION_OP_STREAM_OPEN;
         param.param            = reinterpret_cast<uint64_t>( properties );
 
-        MD_LOG_A( m_adapterId, LOG_DEBUG, "Opening XE OA stream with params: oaUnit: %u, oaMetricSetId: %u, oaReportType: %u, timerPeriodExponent: %u, bufferSize: %u", engine.OaUnit, oaMetricSetId, oaReportType, timerPeriodExponent, bufferSize );
+        MD_LOG_A( m_adapterId, LOG_DEBUG, "Opening XE OA stream with params: oaUnit: %u, oaMetricSetId: %u, oaReportType: %u, timerPeriodExponent: %u, bufferSize: %u", oaUnit, oaMetricSetId, oaReportType, timerPeriodExponent, bufferSize );
 
         oaEventFd = SendIoctl( m_DrmDeviceHandle, DRM_IOCTL_XE_OBSERVATION, &param );
 
@@ -1812,26 +1806,10 @@ namespace MetricsDiscoveryInternal
         {
             if( errno == EIO )
             {
-                if( reportData )
-                {
-                    // 2. READ STREAM DATA AGAIN
-                    xeReadBytes = read( streamId, reportData, bytesToRead );
-
-                    // 3. SET OVERFLOW FLAG
-                    if( xeReadBytes >= 64 && bytesToRead >= 64 )
-                    {
-                        constexpr uint16_t           xeCoreIndex = 1;   // XeCore index is unavailable in XE driver data
-                        constexpr uint16_t           flags       = 256; // Overflow flag
-                        constexpr uint32_t           offset      = 48;  // Offset of the "ReportInfo" field in the report
-                        const iu_xe_euss_report_info reportInfo  = { xeCoreIndex, flags };
-
-                        // Move to the "Flags" field
-                        iu_memcpy_s( reportData + offset, bytesToRead - offset, &reportInfo, sizeof( reportInfo ) );
-                    }
-                }
+                // 2. READ STREAM DATA AGAIN
+                xeReadBytes = read( streamId, reportData, bytesToRead );
 
                 bufferOverflow = true;
-
                 MD_LOG_A( m_adapterId, LOG_DEBUG, "XE EUSS stream buffer overflow occurred" );
             }
 
@@ -1845,6 +1823,25 @@ namespace MetricsDiscoveryInternal
                 }
                 MD_LOG_A( m_adapterId, LOG_ERROR, "ERROR: Reading XE EUSS stream failed, errno: %d (%s)", errno, strerror( errno ) );
                 return CC_ERROR_GENERAL;
+            }
+        }
+
+        // 3. SET OVERFLOW FLAG
+        if( reportData && static_cast<uint32_t>( xeReadBytes ) >= reportSize && bytesToRead >= reportSize )
+        {
+            constexpr uint16_t           xeCoreIndex = 1;                        // XeCore index is unavailable in XE driver data
+            const uint16_t               flags       = bufferOverflow ? 256 : 1; // Overflow flag (256 = overflow, 1 = no overflow)
+            constexpr uint32_t           offset      = 48;                       // Offset of the "ReportInfo" field in the report
+            const iu_xe_euss_report_info reportInfo  = { xeCoreIndex, flags };
+
+            // First report may be dropped as Prev in calculations, so fill two.
+            constexpr uint32_t reportsToFill = 2;
+            const uint32_t     reportsCount  = static_cast<uint32_t>( xeReadBytes ) / reportSize;
+
+            for( uint32_t i = 0; i < reportsCount && i < reportsToFill; ++i )
+            {
+                const uint32_t reportOffset = i * reportSize + offset;
+                iu_memcpy_s( reportData + reportOffset, bytesToRead - reportOffset, &reportInfo, sizeof( reportInfo ) );
             }
         }
 
@@ -2076,33 +2073,33 @@ namespace MetricsDiscoveryInternal
     {
         uint32_t oaBufferCount = 1; // OAG/OA buffer
 
-        auto           subDevices     = metricsDevice.GetAdapter().GetSubDevices();
+        auto&          subDevices     = metricsDevice.GetAdapter().GetSubDevices();
         const uint32_t subDeviceIndex = metricsDevice.GetSubDeviceIndex();
 
         if( m_xeObservationCapabilities.IsOamScmiSupported )
         {
-            const uint32_t videoEnhanceEngineCount = subDevices.GetClassInstancesCount( subDeviceIndex, DRM_XE_ENGINE_CLASS_VIDEO_ENHANCE );
+            const uint32_t oamScmiUnitsCount = subDevices.GetClassOaUnitsCount( subDeviceIndex, DRM_XE_ENGINE_CLASS_VIDEO_ENHANCE );
 
-            if( videoEnhanceEngineCount == std::numeric_limits<uint32_t>::max() )
+            if( oamScmiUnitsCount == std::numeric_limits<uint32_t>::max() )
             {
-                MD_LOG_A( m_adapterId, LOG_ERROR, "ERROR: Getting video enhance engine count failed" );
+                MD_LOG_A( m_adapterId, LOG_ERROR, "ERROR: Getting OAM SCMI units count failed" );
                 return 0;
             }
 
-            oaBufferCount += videoEnhanceEngineCount; // Video enhance engines map to media slices (OAM SCMI).
+            oaBufferCount += oamScmiUnitsCount; // Video enhance OA units map to media slices (OAM SCMI).
         }
 
         if( m_xeObservationCapabilities.IsOamSagSupported )
         {
-            const uint32_t gscEngineCount = subDevices.GetClassInstancesCount( subDeviceIndex, DRM_XE_ENGINE_CLASS_GSC );
+            const uint32_t oamSagEngineCount = subDevices.GetClassOaUnitsCount( subDeviceIndex, DRM_XE_ENGINE_CLASS_GSC );
 
-            if( gscEngineCount == std::numeric_limits<uint32_t>::max() )
+            if( oamSagEngineCount == std::numeric_limits<uint32_t>::max() )
             {
-                MD_LOG_A( m_adapterId, LOG_ERROR, "ERROR: Getting GSC engine count failed" );
+                MD_LOG_A( m_adapterId, LOG_ERROR, "ERROR: Getting OAM SAG units count failed" );
                 return 0;
             }
 
-            oaBufferCount += gscEngineCount; // OAM SAG
+            oaBufferCount += oamSagEngineCount; // OAM SAG
         }
 
         if( m_xeObservationCapabilities.IsOaMertSupported )
@@ -2135,22 +2132,27 @@ namespace MetricsDiscoveryInternal
     {
         uint32_t oaBufferMask = GTDI_OA_BUFFER_MASK_OAG;
 
-        auto           subDevices     = metricsDevice.GetAdapter().GetSubDevices();
+        auto&          subDevices     = metricsDevice.GetAdapter().GetSubDevices();
         const uint32_t subDeviceIndex = metricsDevice.GetSubDeviceIndex();
 
         if( m_xeObservationCapabilities.IsOamScmiSupported )
         {
-            const uint32_t videoEnhanceEngineCount = subDevices.GetClassInstancesCount( subDeviceIndex, DRM_XE_ENGINE_CLASS_VIDEO_ENHANCE );
+            const uint32_t oamScmiUnitsCount = subDevices.GetClassOaUnitsCount( subDeviceIndex, DRM_XE_ENGINE_CLASS_VIDEO_ENHANCE );
 
-            for( uint32_t i = 0; i < videoEnhanceEngineCount; ++i )
+            if( oamScmiUnitsCount != std::numeric_limits<uint32_t>::max() )
             {
-                oaBufferMask |= ( 1 << ( GTDI_OA_BUFFER_TYPE_OAM_SLICE_0 + i ) ); // Video enhance engines map to media slices (OAM SCMI).
+                for( uint32_t i = 0; i < oamScmiUnitsCount; ++i )
+                {
+                    oaBufferMask |= ( 1 << ( GTDI_OA_BUFFER_TYPE_OAM_SLICE_0 + i ) ); // Video enhance OA units map to media slices (OAM SCMI).
+                }
             }
         }
 
         if( m_xeObservationCapabilities.IsOamSagSupported )
         {
-            if( subDevices.GetClassInstancesCount( subDeviceIndex, DRM_XE_ENGINE_CLASS_GSC ) > 0 )
+            const uint32_t oamSagEngineCount = subDevices.GetClassOaUnitsCount( subDeviceIndex, DRM_XE_ENGINE_CLASS_GSC );
+
+            if( oamSagEngineCount != std::numeric_limits<uint32_t>::max() && oamSagEngineCount > 0 )
             {
                 oaBufferMask |= GTDI_OA_BUFFER_MASK_OAM_SAG; // OAM SAG
             }
@@ -2278,7 +2280,7 @@ namespace MetricsDiscoveryInternal
     //////////////////////////////////////////////////////////////////////////////
     TCompletionCode CDriverInterfaceLinuxXe::GetComputeEngineTotalCount( CMetricsDevice& metricsDevice, uint32_t& computeEngineCount )
     {
-        auto           subDevices     = metricsDevice.GetAdapter().GetSubDevices();
+        auto&          subDevices     = metricsDevice.GetAdapter().GetSubDevices();
         const uint32_t subDeviceIndex = metricsDevice.GetSubDeviceIndex();
         computeEngineCount            = subDevices.GetClassInstancesCount( subDeviceIndex, DRM_XE_ENGINE_CLASS_COMPUTE );
 

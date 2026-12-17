@@ -12,11 +12,10 @@ SPDX-License-Identifier: MIT
 
 #pragma once
 
-#include "metrics_discovery_internal_api.h"
+#include "metrics_discovery_api.h"
 #include "md_calculation.h"
 
 #include <functional>
-#include <string_view>
 #include <vector>
 
 using namespace MetricsDiscovery;
@@ -69,20 +68,22 @@ namespace MetricsDiscoveryInternal
         CCalculationContext( const CCalculationContext& )            = delete; // Delete copy-constructor
         CCalculationContext& operator=( const CCalculationContext& ) = delete; // Delete assignment operator
 
-        TCompletionCode        AggregateSingleWindow( const uint8_t** rawData, const uint32_t* rawDataSizes, uint8_t* outAggregatedRawData, uint32_t* outProcessedRawDataCount, bool lastDataPortion );
-        TCompletionCode        AggregateStreamData( const uint8_t** rawData, const uint32_t* rawDataSizes, uint8_t* outAggregatedRawData, uint32_t* outAggregatedRawDataSize, bool lastDataPortion );
-        TCompletionCode        InitializeMetricsCalculator( std::vector<std::reference_wrapper<CMetricsDevice>>& devices );
-        void                   InitializeCalculationManager( const bool init );
-        TCompletionCode        InitializeCalculationContext( const bool init );
-        TCompletionCode        InitializeAggregationContext( const bool init );
-        void                   DestroyContexts();
-        TCompletionCode        CreateInternalMetricSet( CMetricSet* baseMetricSet );
-        TCompletionCode        ValidateCalculateMetricsParams( TMetricSetParamsLatest* params, uint32_t rawDataSize, uint32_t rawReportSize, uint32_t rawReportCount, uint32_t outSize, uint32_t outMaxValuesSize );
-        static TCompletionCode AreMetricsEqual( TMetricParamsLatest* baseParams, TMetricParamsLatest* metricParams, TCalculationContextType calculationContextType );
-        static TCompletionCode ValidateApiMask( TCalculationContextType calculationContextType, uint32_t apiMask );
-        static TCompletionCode ValidateTimeWindows( TCalculationContextDescriptorLatest& calculationContextDescriptor );
-        static TCompletionCode ValidateMetricEquations( IEquationLatest* baseEquation, IEquationLatest* metricEquation );
-        static TCompletionCode ValidateMetricParams( const char* baseValue, const char* metricValue, const char* fieldName );
+        TCompletionCode            AggregateSingleWindow( const uint8_t** rawData, const uint32_t* rawDataSizes, uint8_t* outAggregatedRawData, uint32_t* outProcessedRawDataCount, bool lastDataPortion );
+        TCompletionCode            AggregateStreamData( const uint8_t** rawData, const uint32_t* rawDataSizes, uint8_t* outAggregatedRawData, uint32_t* outAggregatedRawDataSize, bool lastDataPortion );
+        TCompletionCode            InitializeMetricsCalculator( std::vector<std::reference_wrapper<CMetricsDevice>>& devices );
+        void                       InitializeCalculationManager( const bool init );
+        TCompletionCode            InitializeCalculationContext( const bool init );
+        TCompletionCode            InitializeAggregationContext( const bool init );
+        void                       DestroyContexts();
+        void                       DestroyAggregationContext();
+        TCommonCalculationContext& GetCommonCalculationContext();
+        TCompletionCode            CreateInternalMetricSet( CMetricSet* baseMetricSet );
+        TCompletionCode            ValidateCalculateMetricsParams( TMetricSetParamsLatest* params, uint32_t rawDataSize, uint32_t rawReportSize, uint32_t rawReportCount, uint32_t outSize, uint32_t outMaxValuesSize );
+        static TCompletionCode     AreMetricsEqual( TMetricParamsLatest* baseParams, TMetricParamsLatest* metricParams, TCalculationContextType calculationContextType );
+        static TCompletionCode     ValidateApiMask( TCalculationContextType calculationContextType, uint32_t apiMask );
+        static TCompletionCode     ValidateTimeWindows( TCalculationContextDescriptorLatest& calculationContextDescriptor );
+        static TCompletionCode     ValidateMetricEquations( IEquationLatest* baseEquation, IEquationLatest* metricEquation );
+        static TCompletionCode     ValidateMetricParams( const char* baseValue, const char* metricValue, const char* fieldName );
         template <typename T>
         static TCompletionCode ValidateMetricParams( const T& baseValue, const T& metricValue, const char* fieldName );
         template <bool timerMode>

@@ -212,6 +212,10 @@ namespace MetricsDiscoveryInternal
                     globalSymbolName = "GtSqidiMask";
                     break;
 
+                case DISAGGREGATION_MODE_CXL:
+                    globalSymbolName = "GtCxlMask";
+                    break;
+
                 case DISAGGREGATION_MODE_L3NODE:
                     globalSymbolName = "GtL3NodeMask";
                     break;
@@ -453,6 +457,10 @@ namespace MetricsDiscoveryInternal
                 disaggregationName = "Sqidi";
                 break;
 
+            case DISAGGREGATION_MODE_CXL:
+                disaggregationName = "Cxl";
+                break;
+
             case DISAGGREGATION_MODE_L3NODE:
                 disaggregationName = "L3Node";
                 break;
@@ -489,7 +497,12 @@ namespace MetricsDiscoveryInternal
     //////////////////////////////////////////////////////////////////////////////
     uint32_t CMetricPrototype::GetDisaggregationMask( const uint64_t instance ) const
     {
-        const uint32_t disaggregationMode = m_hwEvent.m_archEvent.m_disaggregationMode;
+        uint32_t disaggregationMode = m_hwEvent.m_archEvent.m_disaggregationMode;
+
+        if( disaggregationMode == DISAGGREGATION_MODE_CXL )
+        {
+            disaggregationMode = DISAGGREGATION_MODE_SQIDI;
+        }
 
         uint32_t disaggregationMask = static_cast<uint32_t>( ( disaggregationMode & 0b111 ) << 16 ); // disaggregation mode 18:16
         disaggregationMask |= ( ( instance & 0b111111 ) << 20 );                                     // disaggregation select 25:20

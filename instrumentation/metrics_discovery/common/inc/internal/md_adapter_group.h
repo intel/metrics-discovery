@@ -12,7 +12,7 @@ SPDX-License-Identifier: MIT
 
 #pragma once
 
-#include "metrics_discovery_internal_api.h"
+#include "metrics_discovery_api.h"
 
 #include <vector>
 

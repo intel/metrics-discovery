@@ -23,7 +23,6 @@ SPDX-License-Identifier: MIT
 #include "md_metric_enumerator.h"
 #include "md_metric_prototype.h"
 
-#include <cmath>
 #include <cstring>
 #include <cstdlib>
 #include <sstream>

@@ -15,8 +15,6 @@ SPDX-License-Identifier: MIT
 #include "md_types.h"
 #include "md_debug.h"
 
-#include "instr_gt_driver_ifc.h"
-
 #include <vector>
 
 #define MD_SEMAPHORE_NAME_MAX_LENGTH 250
@@ -25,7 +23,9 @@ using namespace MetricsDiscovery;
 
 namespace MetricsDiscoveryInternal
 {
-    // Forward declarations //
+    ///////////////////////////////////////////////////////////////////////////////
+    // Forward declarations:                                                     //
+    ///////////////////////////////////////////////////////////////////////////////
     class CAdapterHandle;
     class CSubDevices;
     class CMetricsDevice;
@@ -113,15 +113,15 @@ namespace MetricsDiscoveryInternal
         static TCompletionCode      SemaphoreRelease( void** semaphore, const uint32_t adapterId );
 
         // General:
-        virtual TCompletionCode ForceSupportDisable()                                                                                                                                         = 0;
-        virtual TCompletionCode SendSupportEnableEscape( bool enable )                                                                                                                        = 0;
-        virtual TCompletionCode SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM param, GTDIDeviceInfoParamExtOut& out, CMetricsDevice& metricsDevice )                                           = 0;
-        virtual TCompletionCode GetMaxMinOaBufferSize( const GTDI_OA_BUFFER_TYPE oaBufferType, const GTDI_DEVICE_PARAM param, GTDIDeviceInfoParamExtOut& out, CMetricsDevice& metricsDevice ) = 0;
-        virtual TCompletionCode SendPmRegsConfig( std::vector<TRegister*>& pmRegs, CMetricSet& metricSet )                                                                                    = 0;
-        virtual TCompletionCode SendReadRegsConfig( TRegister** regVector, uint32_t regCount )                                                                                                = 0;
-        virtual TCompletionCode GetPmRegsConfigHandles( uint32_t* oaConfigHandle, uint32_t* rrConfigHandle )                                                                                  = 0;
-        virtual TCompletionCode ValidatePmRegsConfig( TRegister* regVector, uint32_t regCount, uint32_t platform )                                                                            = 0;
-        virtual TCompletionCode GetGpuCpuTimestamps( CMetricsDevice& device, uint64_t& gpuTimestamp, uint64_t& cpuTimestamp, uint32_t& cpuId, uint64_t& correlationIndicator )                = 0;
+        virtual TCompletionCode ForceSupportDisable()                                                                                                                          = 0;
+        virtual TCompletionCode SendSupportEnableEscape( bool enable )                                                                                                         = 0;
+        virtual TCompletionCode SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM param, GTDIDeviceInfoParamExtOut& out, CMetricsDevice& metricsDevice )                            = 0;
+        virtual TCompletionCode GetMaxMinOaBufferSize( const GTDI_OA_BUFFER_TYPE oaBufferType, const GTDI_DEVICE_PARAM param, uint32_t& value, CMetricsDevice& metricsDevice ) = 0;
+        virtual TCompletionCode SendPmRegsConfig( std::vector<TRegister*>& pmRegs, CMetricSet& metricSet )                                                                     = 0;
+        virtual TCompletionCode SendReadRegsConfig( TRegister** regVector, uint32_t regCount )                                                                                 = 0;
+        virtual TCompletionCode GetPmRegsConfigHandles( uint32_t* oaConfigHandle, uint32_t* rrConfigHandle )                                                                   = 0;
+        virtual TCompletionCode ValidatePmRegsConfig( TRegister* regVector, uint32_t regCount, uint32_t platform )                                                             = 0;
+        virtual TCompletionCode GetGpuCpuTimestamps( CMetricsDevice& device, uint64_t& gpuTimestamp, uint64_t& cpuTimestamp, uint32_t& cpuId, uint64_t& correlationIndicator ) = 0;
 
         // Stream:
         virtual TCompletionCode OpenIoStream( COAConcurrentGroup& oaConcurrentGroup, const uint32_t processId, uint32_t& nsTimerPeriod, uint32_t& bufferSize )                                                    = 0;

@@ -16,7 +16,6 @@ SPDX-License-Identifier: MIT
 #include "md_metrics_device.h"
 #include "md_utils.h"
 
-#include <cmath>
 #include <algorithm>
 
 using namespace MetricsDiscovery;
@@ -91,13 +90,13 @@ namespace MetricsDiscoveryInternal
     //     uint32_t engineIndex - engine index.
     //
     // Output:
-    //     TEngineParamsLatest  - engine parameters
+    //     TEngineParamsLatest& - engine parameters
     //
     // Description:
     //     Returns engine parameters.
     //
     //////////////////////////////////////////////////////////////////////////////
-    TEngineParamsLatest CSubDeviceEngines::GetEngineParams( const uint32_t engineIndex )
+    TEngineParamsLatest& CSubDeviceEngines::GetEngineParams( const uint32_t engineIndex )
     {
         MD_ASSERT( engineIndex < m_engines.size() );
 
@@ -394,7 +393,7 @@ namespace MetricsDiscoveryInternal
         uint32_t count = 0;
         for( uint32_t i = 0; i < m_subDeviceEngines[subDeviceIndex].GetEnginesCount(); ++i )
         {
-            auto params = m_subDeviceEngines[subDeviceIndex].GetEngineParams( i );
+            const auto& params = m_subDeviceEngines[subDeviceIndex].GetEngineParams( i );
 
             count += ( params.EngineId.ClassInstance.Class == requestedEngineClass )
                 ? 1
@@ -402,6 +401,104 @@ namespace MetricsDiscoveryInternal
         }
 
         return count;
+    }
+
+    //////////////////////////////////////////////////////////////////////////////
+    //
+    // Class:
+    //     CSubDevices
+    //
+    // Method:
+    //     GetClassOaUnitsCount
+    //
+    // Description:
+    //     Returns unique OA units count for requested engine class of sub device.
+    //
+    // Input:
+    //     const uint32_t subDeviceIndex       - sub device index
+    //     const uint32_t requestedEngineClass - requested engine class
+    //
+    // Output:
+    //     uint32_t                            - unique OA units count, or -1 on error
+    //
+    //////////////////////////////////////////////////////////////////////////////
+    uint32_t CSubDevices::GetClassOaUnitsCount(
+        const uint32_t subDeviceIndex,
+        const uint32_t requestedEngineClass )
+    {
+        if( subDeviceIndex >= m_subDeviceEngines.size() )
+        {
+            MD_LOG_A( m_adapter.GetAdapterId(), LOG_ERROR, "ERROR: subDeviceIndex is out of range. Max sub device index: %d, given: %d", m_subDeviceEngines.size(), subDeviceIndex );
+            return -1;
+        }
+
+        std::vector<uint32_t> oaUnits;
+        for( uint32_t i = 0; i < m_subDeviceEngines[subDeviceIndex].GetEnginesCount(); ++i )
+        {
+            const auto& params = m_subDeviceEngines[subDeviceIndex].GetEngineParams( i );
+
+            if( params.EngineId.ClassInstance.Class == requestedEngineClass &&
+                std::find( oaUnits.begin(), oaUnits.end(), params.OaUnit ) == oaUnits.end() )
+            {
+                oaUnits.push_back( params.OaUnit );
+            }
+        }
+
+        return static_cast<uint32_t>( oaUnits.size() );
+    }
+
+    //////////////////////////////////////////////////////////////////////////////
+    //
+    // Class:
+    //     CSubDevices
+    //
+    // Method:
+    //     GetClassOaUnit
+    //
+    // Description:
+    //     Returns the OA unit ID for requested engine class on a given sub device.
+    //
+    // Input:
+    //     const uint32_t subDeviceIndex       - sub device index
+    //     const uint32_t requestedEngineClass - requested engine class
+    //     const uint32_t oaUnitIndex          - zero-based index among unique OA units
+    //
+    // Output:
+    //     uint32_t&      oaUnit               - (OUT) OA unit ID
+    //     TCompletionCode                     - CC_OK means success
+    //
+    //////////////////////////////////////////////////////////////////////////////
+    TCompletionCode CSubDevices::GetClassOaUnit(
+        const uint32_t subDeviceIndex,
+        const uint32_t requestedEngineClass,
+        const uint32_t oaUnitIndex,
+        uint32_t&      oaUnit )
+    {
+        if( subDeviceIndex >= m_subDeviceEngines.size() )
+        {
+            MD_LOG_A( m_adapter.GetAdapterId(), LOG_ERROR, "ERROR: subDeviceIndex is out of range. Max sub device index: %d, given: %d", m_subDeviceEngines.size(), subDeviceIndex );
+            return CC_ERROR_INVALID_PARAMETER;
+        }
+
+        std::vector<uint32_t> oaUnits;
+        for( uint32_t i = 0; i < m_subDeviceEngines[subDeviceIndex].GetEnginesCount(); ++i )
+        {
+            const auto& params = m_subDeviceEngines[subDeviceIndex].GetEngineParams( i );
+
+            if( params.EngineId.ClassInstance.Class == requestedEngineClass &&
+                std::find( oaUnits.begin(), oaUnits.end(), params.OaUnit ) == oaUnits.end() )
+            {
+                if( oaUnits.size() == oaUnitIndex )
+                {
+                    oaUnit = params.OaUnit;
+                    return CC_OK;
+                }
+
+                oaUnits.push_back( params.OaUnit );
+            }
+        }
+
+        return CC_ERROR_NOT_SUPPORTED;
     }
 
     //////////////////////////////////////////////////////////////////////////////

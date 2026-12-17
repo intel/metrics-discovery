@@ -11,6 +11,7 @@ SPDX-License-Identifier: MIT
 //     Abstract:   C++ Metrics Discovery internal metric prototype manager implementation
 
 #include "md_adapter.h"
+#include "md_metrics_device.h"
 #include "md_metric.h"
 #include "md_concurrent_group.h"
 #include "md_metric_set.h"
@@ -18,6 +19,7 @@ SPDX-License-Identifier: MIT
 #include "md_metric_prototype_manager.h"
 #include "md_utils.h"
 
+#include <algorithm>
 #include <sstream>
 
 namespace MetricsDiscoveryInternal
@@ -783,6 +785,11 @@ namespace MetricsDiscoveryInternal
                     snapshotReportReadEquation << " $SqidiTotalCount UDIV";
                     deltaReportReadEquation << " $SqidiTotalCount UDIV";
                 }
+                else if( instance == "cxl" )
+                {
+                    snapshotReportReadEquation << " $CxlTotalCount UDIV";
+                    deltaReportReadEquation << " $CxlTotalCount UDIV";
+                }
                 else if( instance == "l3node" )
                 {
                     snapshotReportReadEquation << " $L3NodeTotalCount UDIV";
@@ -935,6 +942,7 @@ namespace MetricsDiscoveryInternal
                     instance == "l3bank" ||
                     instance == "slice" ||
                     instance == "sqidi" ||
+                    instance == "cxl" ||
                     instance == "l3node" ||
                     instance == "copyengine" ||
                     instance.empty() )

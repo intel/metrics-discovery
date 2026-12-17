@@ -43,10 +43,10 @@ namespace MetricsDiscoveryInternal
     public:
         CSubDeviceEngines( CSubDevices& subDevices );
 
-        TCompletionCode     AddEngine( const uint32_t engineClass, const uint32_t engineInstance, const uint32_t gtId, const uint32_t oaUnit );
-        TEngineParamsLatest GetEngineParams( const uint32_t engineIndex );
-        TCompletionCode     GetTbsEngineParams( TEngineParamsLatest& engineParams, const uint32_t requestedInstance = -1, const bool isOam = false );
-        uint32_t            GetEnginesCount();
+        TCompletionCode      AddEngine( const uint32_t engineClass, const uint32_t engineInstance, const uint32_t gtId, const uint32_t oaUnit );
+        TEngineParamsLatest& GetEngineParams( const uint32_t engineIndex );
+        TCompletionCode      GetTbsEngineParams( TEngineParamsLatest& engineParams, const uint32_t requestedInstance = -1, const bool isOam = false );
+        uint32_t             GetEnginesCount();
 
     private:
         CSubDevices&                     m_subDevices;
@@ -76,6 +76,8 @@ namespace MetricsDiscoveryInternal
         TCompletionCode GetEngineParams( const uint32_t subDeviceIndex, const uint32_t engineIndex, TEngineParamsLatest& params );
         TCompletionCode GetTbsEngineParams( const uint32_t subDeviceIndex, TEngineParamsLatest& params, const uint32_t requestedEngineInstance = -1, const bool isOam = false );
         uint32_t        GetClassInstancesCount( const uint32_t subDeviceIndex, const uint32_t requestedEngineClass );
+        uint32_t        GetClassOaUnitsCount( const uint32_t subDeviceIndex, const uint32_t requestedEngineClass );
+        TCompletionCode GetClassOaUnit( const uint32_t subDeviceIndex, const uint32_t requestedEngineClass, const uint32_t oaUnitIndex, uint32_t& oaUnit );
         bool            IsTbsEngineValid( const TEngineParamsLatest& engineParams, const uint32_t requestedInstance = -1, const bool isOam = false ) const;
 
         uint32_t        GetDeviceCount();

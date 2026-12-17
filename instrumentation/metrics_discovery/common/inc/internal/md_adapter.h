@@ -12,7 +12,7 @@ SPDX-License-Identifier: MIT
 
 #pragma once
 
-#include "metrics_discovery_internal_api.h"
+#include "metrics_discovery_api.h"
 #include "md_sub_devices_linux.h"
 
 #define MD_METRIC_EXTENSION "MD_METRIC_EXTENSION"

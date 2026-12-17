@@ -14,10 +14,8 @@ SPDX-License-Identifier: MIT
 
 #include "md_driver_ifc_linux_common.h"
 
-#include <mutex>
 #include <chrono>
 #include <vector> // for Query
-#include <condition_variable>
 
 #include "i915_drm.h"
 

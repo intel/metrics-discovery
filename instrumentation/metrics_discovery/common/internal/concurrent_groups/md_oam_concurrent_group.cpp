@@ -16,7 +16,6 @@ SPDX-License-Identifier: MIT
 #include "md_metrics_device.h"
 #include "md_metric_enumerator.h"
 #include "md_metric_set.h"
-#include "md_driver_ifc.h"
 #include "md_utils.h"
 
 #include <cstring>

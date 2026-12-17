@@ -373,6 +373,7 @@ typedef enum GTDI_ESCAPE_FUNCTION_ENUM
     GTDI_FNC_CLOSE_EU_STALL_SAMPLING_STREAM        = 42, // Close UM application stream for reading from EU Stall buffers
     GTDI_FNC_CHANGE_COUNTER_STREAM_STATE_BY_TYPE   = 43, // Change UM application stream state for reading from OA buffer (identified by its type)
     GTDI_FNC_CHANGE_EU_STALL_SAMPLING_STREAM_STATE = 44, // Change UM application stream state for reading from EU Stall buffers
+    GTDI_FNC_GET_MEDIA_GPU_CPU_TIMESTAMPS          = 45, // Dedicated function for retrieving media (VDBOX/VEBOX) GPU and CPU timestamps at the same moment
     GTDI_FNC_MAX                                   = 0xFFFFFFFF
 } GTDI_ESCAPE_FUNCTION;
 
@@ -1843,6 +1844,14 @@ typedef struct GTDIGetGpuCpuTimestampsExtOutStruct
     uint64_t         CpuPerfFreq;          // in CPU_timestamp_ticks/s
     uint64_t         CorrelationIndicator; // in CPU_timestamp_ticks
 } GTDIGetGpuCpuTimestampsExtOut;
+
+/******************************************************************************/
+/* Media (VDBOX/VEBOX) CPU/GPU timestamps                                     */
+/* Same layout as the GT variant; GpuPerfTicks/GpuPerfFreq carry the media    */
+/* command-streamer timestamp and its (CS-domain) frequency.                  */
+/******************************************************************************/
+typedef GTDIGetGpuCpuTimestampsIn  GTDIGetMediaGpuCpuTimestampsIn;
+typedef GTDIGetGpuCpuTimestampsOut GTDIGetMediaGpuCpuTimestampsOut;
 
 /******************************************************************************/
 /* GTDIGetErrorInfoIn                                                         */

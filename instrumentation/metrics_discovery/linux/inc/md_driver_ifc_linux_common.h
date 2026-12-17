@@ -16,7 +16,6 @@ SPDX-License-Identifier: MIT
 
 #include <mutex>
 #include <shared_mutex>
-#include <chrono>
 #include <set>
 #include <vector>
 #include <condition_variable>
@@ -75,36 +74,36 @@ SPDX-License-Identifier: MIT
 #define MD_MAX_SUBSLICE_PER_DSS          2  // Currently max value
 #define MD_MAX_L3_NODE                   16 // Currently max value
 #define MD_MAX_L3_BANK_PER_L3_NODE_XE2   4  // Currently Xe2 value
-#define MD_MAX_L3_BANK_PER_L3_NODE_NVL_S 2  // Currently NVL-S
-#define MD_MAX_L3_BANK_PER_L3_NODE_NVL_U 4  // Currently NVL-U
-#define MD_MAX_L3_BANK_PER_L3_NODE_NVLP  4  // Currently NVLP
-#define MD_MAX_L3_BANK_PER_L3_NODE_CRI   4  // Currently CRI
+#define MD_MAX_L3_BANK_PER_L3_NODE_NVL_S 2  // Currently NVL-S value
+#define MD_MAX_L3_BANK_PER_L3_NODE_NVL_U 4  // Currently NVL-U value
+#define MD_MAX_L3_BANK_PER_L3_NODE_NVLP  4  // Currently NVLP value
+#define MD_MAX_L3_BANK_PER_L3_NODE_CRI   4  // Currently CRI value
 #define MD_MAX_L3_NODE_PER_COPY_ENGINE   2  // Currently max value
 #define MD_DUALSUBSLICE_PER_SLICE        4  // Current value
 #define MD_SUBSLICE_PER_SLICE_XE2        4  // Current Xe2 value
 #define MD_SUBSLICE_PER_SLICE_XE3        6  // Current Xe3 value
-#define MD_SUBSLICE_PER_SLICE_NVL_S      2  // Currently NVL-S
-#define MD_SUBSLICE_PER_SLICE_NVL_U      4  // Currently NVL-U
-#define MD_SUBSLICE_PER_SLICE_NVLP       6  // Currently NVLP
-#define MD_SUBSLICE_PER_SLICE_CRI        8  // Currently CRI
-#define MD_MAX_SLICE_BMG_VER_2           5  // Currently BMG (ver.2) value
-#define MD_MAX_SLICE_BMG_VER_3           8  // Currently BMG (ver.3) value
+#define MD_SUBSLICE_PER_SLICE_NVL_S      2  // Currently NVL-S value
+#define MD_SUBSLICE_PER_SLICE_NVL_U      4  // Currently NVL-U value
+#define MD_SUBSLICE_PER_SLICE_NVLP       6  // Currently NVLP value
+#define MD_SUBSLICE_PER_SLICE_CRI        8  // Currently CRI value
+#define MD_MAX_SLICE_BMG_VER_2           5  // Currently BMG G21 value
+#define MD_MAX_SLICE_BMG_VER_3           8  // Currently BMG G31 value
 #define MD_MAX_SLICE_LNL                 2  // Currently LNL value
-#define MD_MAX_SLICE_PTL_H               2  // Currently PTL-H
-#define MD_MAX_SLICE_PTL_U               1  // Currently PTL-U
-#define MD_MAX_SLICE_NVL_S               1  // Currently NVL-S
-#define MD_MAX_SLICE_NVL_U               1  // Currently NVL-U
-#define MD_MAX_SLICE_NVLP                2  // Currently NVLP
-#define MD_MAX_SLICE_CRI                 4  // Currently CRI
-#define MD_MAX_L3_NODE_BMG_VER_2         6  // Currently BMG (ver.2) value
-#define MD_MAX_L3_NODE_BMG_VER_3         8  // Currently BMG (ver.3) value
+#define MD_MAX_SLICE_PTL_H               2  // Currently PTL-H value
+#define MD_MAX_SLICE_PTL_U               1  // Currently PTL-U value
+#define MD_MAX_SLICE_NVL_S               1  // Currently NVL-S value
+#define MD_MAX_SLICE_NVL_U               1  // Currently NVL-U value
+#define MD_MAX_SLICE_NVLP                2  // Currently NVLP value
+#define MD_MAX_SLICE_CRI                 4  // Currently CRI value
+#define MD_MAX_L3_NODE_BMG_VER_2         6  // Currently BMG G21 value
+#define MD_MAX_L3_NODE_BMG_VER_3         8  // Currently BMG G31 value
 #define MD_MAX_L3_NODE_LNL               2  // Currently LNL value
-#define MD_MAX_L3_NODE_PTL_H             2  // Currently PTL-H
-#define MD_MAX_L3_NODE_PTL_U             1  // Currently PTL-U
-#define MD_MAX_L3_NODE_NVL_S             1  // Currently NVL-S
-#define MD_MAX_L3_NODE_NVL_U             1  // Currently NVL-U
-#define MD_MAX_L3_NODE_NVLP              2  // Currently NVLP
-#define MD_MAX_L3_NODE_CRI               8  // Currently CRI
+#define MD_MAX_L3_NODE_PTL_H             2  // Currently PTL-H value
+#define MD_MAX_L3_NODE_PTL_U             1  // Currently PTL-U value
+#define MD_MAX_L3_NODE_NVL_S             1  // Currently NVL-S value
+#define MD_MAX_L3_NODE_NVL_U             1  // Currently NVL-U value
+#define MD_MAX_L3_NODE_NVLP              2  // Currently NVLP value
+#define MD_MAX_L3_NODE_CRI               8  // Currently CRI value
 
 //////////////////////////////////////////////////////////////////////////////
 //
@@ -324,7 +323,7 @@ namespace MetricsDiscoveryInternal
         virtual TCompletionCode ForceSupportDisable() final;
         virtual TCompletionCode SendSupportEnableEscape( bool enable ) final;
         virtual TCompletionCode SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM param, GTDIDeviceInfoParamExtOut& out, CMetricsDevice& metricsDevice ) final;
-        virtual TCompletionCode GetMaxMinOaBufferSize( const GTDI_OA_BUFFER_TYPE oaBufferType, const GTDI_DEVICE_PARAM param, GTDIDeviceInfoParamExtOut& out, CMetricsDevice& metricsDevice ) final;
+        virtual TCompletionCode GetMaxMinOaBufferSize( const GTDI_OA_BUFFER_TYPE oaBufferType, const GTDI_DEVICE_PARAM param, uint32_t& value, CMetricsDevice& metricsDevice ) final;
         virtual TCompletionCode SendPmRegsConfig( std::vector<TRegister*>& pmRegs, CMetricSet& metricSet ) final;
         virtual TCompletionCode SendReadRegsConfig( TRegister** regVector, uint32_t regCount ) final;
         virtual TCompletionCode GetPmRegsConfigHandles( uint32_t* oaConfigHandle, uint32_t* rrConfigHandle ) final;

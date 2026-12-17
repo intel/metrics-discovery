@@ -17,8 +17,7 @@ SPDX-License-Identifier: MIT
 #include "iu_std.h"
 #include "instr_gt_driver_ifc.h"
 
-#include <algorithm>
-#include <stdio.h>
+#include <cstdio>
 #include <string>
 #include <new>
 #include <vector>

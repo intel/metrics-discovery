@@ -46,6 +46,7 @@ namespace MetricsDiscoveryInternal
         , m_maxL3BankPerL3Node( 0 )
         , m_maxCopyEngine( 0 )
         , m_maxSqidi( 0 )
+        , m_maxCxl( 0 )
     {
         m_symbolMap.reserve( SYMBOLS_MAP_RESERVE );
     }
@@ -170,15 +171,15 @@ namespace MetricsDiscoveryInternal
     //     Adds symbol to symbol set.
     //
     // Input:
-    //     const char*       name       - symbol name
-    //     TTypedValueLatest typedValue - symbol value
-    //     TSymbolType       symbolType - symbol type
+    //     const char*        name       - symbol name
+    //     TTypedValueLatest& typedValue - symbol value
+    //     TSymbolType        symbolType - symbol type
     //
     // Output:
-    //     TCompletionCode              - result of the operation
+    //     TCompletionCode               - result of the operation
     //
     //////////////////////////////////////////////////////////////////////////////
-    TCompletionCode CSymbolSet::AddSymbol( const char* name, TTypedValueLatest typedValue, TSymbolType symbolType )
+    TCompletionCode CSymbolSet::AddSymbol( const char* name, TTypedValueLatest& typedValue, TSymbolType symbolType )
     {
         TCompletionCode ret       = CC_OK;
         const uint32_t  adapterId = m_metricsDevice.GetAdapter().GetAdapterId();
@@ -270,10 +271,9 @@ namespace MetricsDiscoveryInternal
     //////////////////////////////////////////////////////////////////////////////
     TCompletionCode CSymbolSet::DetectSymbolValue( std::string_view name, TTypedValueLatest& typedValue )
     {
-        const uint32_t            adapterId     = m_metricsDevice.GetAdapter().GetAdapterId();
-        const uint32_t            platformIndex = m_metricsDevice.GetPlatformIndex();
-        TCompletionCode           ret           = CC_OK;
-        GTDIDeviceInfoParamExtOut out           = {};
+        const uint32_t  adapterId     = m_metricsDevice.GetAdapter().GetAdapterId();
+        const uint32_t  platformIndex = m_metricsDevice.GetPlatformIndex();
+        TCompletionCode ret           = CC_OK;
 
         if( !IsSymbolNameSupported( name ) )
         {
@@ -286,359 +286,240 @@ namespace MetricsDiscoveryInternal
             GENERATION_MTL,
             GENERATION_ARL,
             GENERATION_ACM );
-
         if( name == "EuCoresTotalCount" || name == "VectorEngineTotalCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_EU_CORES_TOTAL_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_EU_CORES_TOTAL_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "EuCoresPerSubsliceCount" || name == "VectorEnginePerXeCoreCount" )
         {
-            // ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_EU_CORES_PER_SUBSLICE_COUNT, out, m_metricsDevice );
-            // TODO: windows driver interface refactoring is needed.
+            uint32_t subslicesTotalCount = 0;
+            uint32_t euCoresTotalCount   = 0;
 
-            ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_EU_CORES_TOTAL_COUNT, out, m_metricsDevice );
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_EU_CORES_TOTAL_COUNT, euCoresTotalCount );
             if( ret == CC_OK )
             {
-                uint32_t euCoresTotalCount = out.ValueUint32;
-
-                ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_DUALSUBSLICES_TOTAL_COUNT, out, m_metricsDevice );
-                if( ret != CC_OK || out.ValueUint32 == 0 )
+                ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_DUALSUBSLICES_TOTAL_COUNT, subslicesTotalCount );
+                if( ret != CC_OK || subslicesTotalCount == 0 )
                 {
-                    ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_SUBSLICES_TOTAL_COUNT, out, m_metricsDevice );
+                    ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_SUBSLICES_TOTAL_COUNT, subslicesTotalCount );
                 }
-                else
+                else if( IsPlatformMatch( platformIndex, GENERATION_TGL, GENERATION_DG1, GENERATION_ADLP, GENERATION_ADLS, GENERATION_ADLN ) )
                 {
-                    const bool isSubsliceAvailable = IsPlatformMatch( platformIndex, GENERATION_TGL, GENERATION_DG1, GENERATION_ADLP, GENERATION_ADLS, GENERATION_ADLN );
-                    if( isSubsliceAvailable )
-                    {
-                        out.ValueUint32 *= 2;
-                    }
+                    subslicesTotalCount *= 2;
                 }
 
-                uint32_t subslicesTotalCount = out.ValueUint32;
-
-                typedValue.ValueUInt32 = ( subslicesTotalCount > 0 ) ? euCoresTotalCount / subslicesTotalCount : 0;
+                if( ret == CC_OK )
+                {
+                    typedValue.ValueUInt32 = ( subslicesTotalCount > 0 ) ? euCoresTotalCount / subslicesTotalCount : 0;
+                }
             }
         }
         else if( !useDualSubslice && ( name == "XeCoreTotalCount" ) )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_SUBSLICES_TOTAL_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_SUBSLICES_TOTAL_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "EuDualSubslicesTotalCount" || ( useDualSubslice && ( name == "XeCoreTotalCount" ) ) )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_DUALSUBSLICES_TOTAL_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_DUALSUBSLICES_TOTAL_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "EuSlicesTotalCount" || name == "SliceTotalCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_SLICES_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_SLICES_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "EuThreadsCount" || name == "VectorEngineThreadsCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_EU_THREADS_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_EU_THREADS_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "GtSliceMask" )
         {
-            ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_SLICES_MASK, out, m_metricsDevice );
-            if( ret == CC_OK )
-            {
-                if( typedValue.ValueByteArray != nullptr )
-                {
-                    DeleteByteArray( typedValue.ValueByteArray, adapterId );
-                }
-
-                const uint32_t byteArraySize = RoundUp( m_maxSlice / MD_BITS_PER_BYTE, MD_BYTE_ARRAY_MIN_SIZE );
-                TByteArray_1_0 byteArray     = { byteArraySize, out.ValueByteArray };
-                typedValue.ValueByteArray    = GetCopiedByteArray( &byteArray, adapterId );
-            }
+            ret = GetDeviceInfoParamBYTEARRAY( GTDI_DEVICE_PARAM_SLICES_MASK, m_maxSlice, typedValue.ValueByteArray );
         }
         else if( !useDualSubslice && ( name == "GtXeCoreMask" ) )
         {
-            ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_SUBSLICES_MASK, out, m_metricsDevice );
-            if( ret == CC_OK )
-            {
-                if( typedValue.ValueByteArray != nullptr )
-                {
-                    DeleteByteArray( typedValue.ValueByteArray, adapterId );
-                }
-
-                const uint32_t byteArraySize = RoundUp( m_maxSubslicePerSlice * m_maxSlice / MD_BITS_PER_BYTE, MD_BYTE_ARRAY_MIN_SIZE );
-                TByteArray_1_0 byteArray     = { byteArraySize, out.ValueByteArray };
-                typedValue.ValueByteArray    = GetCopiedByteArray( &byteArray, adapterId );
-            }
+            ret = GetDeviceInfoParamBYTEARRAY( GTDI_DEVICE_PARAM_SUBSLICES_MASK, m_maxSubslicePerSlice * m_maxSlice, typedValue.ValueByteArray );
         }
         else if( name == "GtDualSubsliceMask" || ( useDualSubslice && ( name == "GtXeCoreMask" ) ) )
         {
-            ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_DUALSUBSLICES_MASK, out, m_metricsDevice );
-            if( ret == CC_OK )
-            {
-                if( typedValue.ValueByteArray != nullptr )
-                {
-                    DeleteByteArray( typedValue.ValueByteArray, adapterId );
-                }
-
-                const uint32_t byteArraySize = RoundUp( m_maxDualSubslicePerSlice * m_maxSlice / MD_BITS_PER_BYTE, MD_BYTE_ARRAY_MIN_SIZE );
-                TByteArray_1_0 byteArray     = { byteArraySize, out.ValueByteArray };
-                typedValue.ValueByteArray    = GetCopiedByteArray( &byteArray, adapterId );
-            }
+            ret = GetDeviceInfoParamBYTEARRAY( GTDI_DEVICE_PARAM_DUALSUBSLICES_MASK, m_maxDualSubslicePerSlice * m_maxSlice, typedValue.ValueByteArray );
         }
         else if( name == "SamplersTotalCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_SAMPLERS_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_SAMPLERS_COUNT, typedValue.ValueUInt32 );
         }
-        else if( name == "MemoryPeakThroghputMB" )
+        else if( name == "GpuMinFrequencyMHz" || name == "GpuMaxFrequencyMHz" )
         {
-            if( m_metricsDevice.GetAdapter().GetParams()->Type == ADAPTER_TYPE_INTEGRATED )
-            {
-                ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_DRAM_PEAK_THROUGHTPUT, out, m_metricsDevice );
-                typedValue.ValueUInt32 = static_cast<uint32_t>( out.ValueUint64 / static_cast<uint64_t>( MD_MBYTE ) );
-            }
-            else
-            {
-                return CC_ERROR_NOT_SUPPORTED;
-            }
-        }
-        else if( name == "GpuMinFrequencyMHz" )
-        {
-            ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_GPU_CORE_MIN_FREQUENCY, out, m_metricsDevice );
+            const GTDI_DEVICE_PARAM param = ( name == "GpuMinFrequencyMHz" ) ? GTDI_DEVICE_PARAM_GPU_CORE_MIN_FREQUENCY : GTDI_DEVICE_PARAM_GPU_CORE_MAX_FREQUENCY;
 
+            ret = GetDeviceInfoParamUINT32( param, typedValue.ValueUInt32 );
             if( ret != CC_OK )
             {
                 // Possibly caused by disabled Turbo
                 MD_LOG_A( adapterId, LOG_WARNING, "%.*s not available, GpuCurrentFrequencyMHz used instead", static_cast<uint32_t>( name.length() ), name.data() );
-                ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_GPU_CORE_FREQUENCY, out, m_metricsDevice );
-                typedValue.ValueUInt32 = out.ValueUint32 / MD_MHERTZ;
-            }
-            else
-            {
-                typedValue.ValueUInt32 = out.ValueUint32;
-            }
-        }
-        else if( name == "GpuMaxFrequencyMHz" )
-        {
-            ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_GPU_CORE_MAX_FREQUENCY, out, m_metricsDevice );
-
-            if( ret != CC_OK )
-            {
-                // Possibly caused by disabled Turbo
-                MD_LOG_A( adapterId, LOG_WARNING, "%.*s not available, GpuCurrentFrequencyMHz used instead", static_cast<uint32_t>( name.length() ), name.data() );
-                ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_GPU_CORE_FREQUENCY, out, m_metricsDevice );
-                typedValue.ValueUInt32 = out.ValueUint32 / MD_MHERTZ;
-            }
-            else
-            {
-                typedValue.ValueUInt32 = out.ValueUint32;
+                ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_GPU_CORE_FREQUENCY, typedValue.ValueUInt32 );
+                if( ret == CC_OK )
+                {
+                    typedValue.ValueUInt32 /= MD_MHERTZ;
+                }
             }
         }
         else if( name == "GpuCurrentFrequencyMHz" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_GPU_CORE_FREQUENCY, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32 / MD_MHERTZ;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_GPU_CORE_FREQUENCY, typedValue.ValueUInt32 );
+            if( ret == CC_OK )
+            {
+                typedValue.ValueUInt32 /= MD_MHERTZ;
+            }
         }
         else if( name == "GpuFrequencyOverrideEnabled" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_GPU_STATIC_FREQUENCY_OVERRIDE, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_GPU_STATIC_FREQUENCY_OVERRIDE, typedValue.ValueUInt32 );
         }
         else if( name == "PciDeviceId" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_PCI_DEVICE_ID, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_PCI_DEVICE_ID, typedValue.ValueUInt32 );
         }
         else if( name == "SkuRevisionId" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_REVISION_ID, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
-            MD_LOG_A( adapterId, LOG_INFO, "SkuRevisionId is %u", typedValue.ValueUInt32 );
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_REVISION_ID, typedValue.ValueUInt32 );
+            if( ret == CC_OK )
+            {
+                MD_LOG_A( adapterId, LOG_INFO, "SkuRevisionId is %u", typedValue.ValueUInt32 );
+            }
         }
         else if( name == "PlatformIndex" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_PLATFORM_INDEX, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
-            MD_LOG_A( adapterId, LOG_INFO, "PlatformIndex is %u", typedValue.ValueUInt32 );
-        }
-        else if( name == "ApertureSize" )
-        {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_APERTURE_SIZE, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_PLATFORM_INDEX, typedValue.ValueUInt32 );
+            if( ret == CC_OK )
+            {
+                MD_LOG_A( adapterId, LOG_INFO, "PlatformIndex is %u", typedValue.ValueUInt32 );
+            }
         }
         else if( name == "Capabilities" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_CAPABILITIES, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_CAPABILITIES, typedValue.ValueUInt32 );
         }
         else if( name == "PavpDisabled" )
         {
-            ret                  = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_CAPABILITIES, out, m_metricsDevice );
-            typedValue.ValueBool = IsPavpDisabled( out.ValueUint32 );
+            uint32_t capabilities = 0;
+            ret                   = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_CAPABILITIES, capabilities );
+            if( ret == CC_OK )
+            {
+                typedValue.ValueBool = IsPavpDisabled( capabilities );
+            }
         }
         else if( name == "NumberOfRenderOutputUnits" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_NUMBER_OF_RENDER_OUTPUT_UNITS, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_NUMBER_OF_RENDER_OUTPUT_UNITS, typedValue.ValueUInt32 );
         }
         else if( name == "NumberOfShadingUnits" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_NUMBER_OF_SHADING_UNITS, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_NUMBER_OF_SHADING_UNITS, typedValue.ValueUInt32 );
         }
         else if( name == "OABufferMinSize" )
         {
-            ret                    = m_driverInterface.GetMaxMinOaBufferSize( GTDI_OA_BUFFER_TYPE_DEFAULT, GTDI_DEVICE_PARAM_OA_BUFFER_SIZE_MIN, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = m_driverInterface.GetMaxMinOaBufferSize( GTDI_OA_BUFFER_TYPE_OA, GTDI_DEVICE_PARAM_OA_BUFFER_SIZE_MIN, typedValue.ValueUInt32, m_metricsDevice );
         }
         else if( name == "OABufferMaxSize" )
         {
-            ret                    = m_driverInterface.GetMaxMinOaBufferSize( GTDI_OA_BUFFER_TYPE_DEFAULT, GTDI_DEVICE_PARAM_OA_BUFFER_SIZE_MAX, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = m_driverInterface.GetMaxMinOaBufferSize( GTDI_OA_BUFFER_TYPE_OA, GTDI_DEVICE_PARAM_OA_BUFFER_SIZE_MAX, typedValue.ValueUInt32, m_metricsDevice );
         }
         else if( name == "MediaOABufferMinSize" )
         {
-            ret                    = m_driverInterface.GetMaxMinOaBufferSize( GTDI_OA_BUFFER_TYPE_OAM_SLICE_0, GTDI_DEVICE_PARAM_OA_BUFFER_SIZE_MIN, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = m_driverInterface.GetMaxMinOaBufferSize( GTDI_OA_BUFFER_TYPE_OAM_SLICE_0, GTDI_DEVICE_PARAM_OA_BUFFER_SIZE_MIN, typedValue.ValueUInt32, m_metricsDevice );
         }
         else if( name == "MediaOABufferMaxSize" )
         {
-            ret                    = m_driverInterface.GetMaxMinOaBufferSize( GTDI_OA_BUFFER_TYPE_OAM_SLICE_0, GTDI_DEVICE_PARAM_OA_BUFFER_SIZE_MAX, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = m_driverInterface.GetMaxMinOaBufferSize( GTDI_OA_BUFFER_TYPE_OAM_SLICE_0, GTDI_DEVICE_PARAM_OA_BUFFER_SIZE_MAX, typedValue.ValueUInt32, m_metricsDevice );
         }
         else if( name == "GpuTimestampFrequency" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_GPU_TIMESTAMP_FREQUENCY, out, m_metricsDevice );
-            typedValue.ValueUInt32 = static_cast<uint32_t>( out.ValueUint64 );
-        }
-        else if( name == "EdramSize" )
-        {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_EDRAM_SIZE, out, m_metricsDevice );
-            typedValue.ValueUInt32 = static_cast<uint32_t>( out.ValueUint64 );
-        }
-        else if( name == "LLCSize" )
-        {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_LLC_SIZE, out, m_metricsDevice );
-            typedValue.ValueUInt32 = static_cast<uint32_t>( out.ValueUint64 );
-        }
-        else if( name == "L3Size" )
-        {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_L3_SIZE, out, m_metricsDevice );
-            typedValue.ValueUInt32 = static_cast<uint32_t>( out.ValueUint64 );
+            uint64_t timestampFrequency = 0;
+            ret                         = GetDeviceInfoParamUINT64( GTDI_DEVICE_PARAM_GPU_TIMESTAMP_FREQUENCY, timestampFrequency );
+            if( ret == CC_OK )
+            {
+                typedValue.ValueUInt32 = static_cast<uint32_t>( timestampFrequency );
+            }
         }
         else if( name == "MaxTimestamp" )
         {
-            ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_GPU_TIMESTAMP_FREQUENCY, out, m_metricsDevice );
-
-            typedValue.ValueUInt64 = m_metricsDevice.ConvertGpuTimestampToNs( ( std::numeric_limits<uint64_t>::max )(), out.ValueUint64 );
-            if( typedValue.ValueUInt64 == 0 )
+            uint64_t timestampFrequency = 0;
+            ret                         = GetDeviceInfoParamUINT64( GTDI_DEVICE_PARAM_GPU_TIMESTAMP_FREQUENCY, timestampFrequency );
+            if( ret == CC_OK )
             {
-                ret = CC_ERROR_GENERAL;
+                typedValue.ValueUInt64 = m_metricsDevice.ConvertGpuTimestampToNs( ( std::numeric_limits<uint64_t>::max )(), timestampFrequency );
+                if( typedValue.ValueUInt64 == 0 )
+                {
+                    ret = CC_ERROR_GENERAL;
+                }
             }
         }
         else if( name == "L3BankTotalCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_L3_BANK_TOTAL_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_L3_BANK_TOTAL_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "L3NodeTotalCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_L3_NODE_TOTAL_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_L3_NODE_TOTAL_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "SqidiTotalCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_SQIDI_TOTAL_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_SQIDI_TOTAL_COUNT, typedValue.ValueUInt32 );
+        }
+        else if( name == "CxlTotalCount" )
+        {
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_CXL_TOTAL_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "PlatformVersion" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_PLATFORM_VERSION, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
-            MD_LOG_A( adapterId, LOG_INFO, "PlatformVersion is %u", typedValue.ValueUInt32 );
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_PLATFORM_VERSION, typedValue.ValueUInt32 );
+            if( ret == CC_OK )
+            {
+                MD_LOG_A( adapterId, LOG_INFO, "PlatformVersion is %u", typedValue.ValueUInt32 );
+            }
         }
         else if( name == "ComputeEngineTotalCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_COMPUTE_ENGINE_TOTAL_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_COMPUTE_ENGINE_TOTAL_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "CopyEngineTotalCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_COPY_ENGINE_TOTAL_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_COPY_ENGINE_TOTAL_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "GtL3BankMask" )
         {
-            ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_L3_BANK_MASK, out, m_metricsDevice );
-
-            if( typedValue.ValueByteArray != nullptr )
-            {
-                DeleteByteArray( typedValue.ValueByteArray, adapterId );
-            }
-
-            const uint32_t byteArraySize = RoundUp( m_maxL3Node * m_maxL3BankPerL3Node / MD_BITS_PER_BYTE, MD_BYTE_ARRAY_MIN_SIZE );
-            TByteArray_1_0 byteArray     = { byteArraySize, out.ValueByteArray };
-            typedValue.ValueByteArray    = GetCopiedByteArray( &byteArray, adapterId );
+            ret = GetDeviceInfoParamBYTEARRAY( GTDI_DEVICE_PARAM_L3_BANK_MASK, m_maxL3Node * m_maxL3BankPerL3Node, typedValue.ValueByteArray );
         }
         else if( name == "GtL3NodeMask" )
         {
-            ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_L3_NODE_MASK, out, m_metricsDevice );
-
-            if( typedValue.ValueByteArray != nullptr )
-            {
-                DeleteByteArray( typedValue.ValueByteArray, adapterId );
-            }
-
-            const uint32_t byteArraySize = RoundUp( m_maxL3Node / MD_BITS_PER_BYTE, MD_BYTE_ARRAY_MIN_SIZE );
-            TByteArray_1_0 byteArray     = { byteArraySize, out.ValueByteArray };
-            typedValue.ValueByteArray    = GetCopiedByteArray( &byteArray, adapterId );
+            ret = GetDeviceInfoParamBYTEARRAY( GTDI_DEVICE_PARAM_L3_NODE_MASK, m_maxL3Node, typedValue.ValueByteArray );
         }
         else if( name == "GtSqidiMask" )
         {
-            ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_SQIDI_MASK, out, m_metricsDevice );
-
-            if( typedValue.ValueByteArray != nullptr )
-            {
-                DeleteByteArray( typedValue.ValueByteArray, adapterId );
-            }
-
-            const uint32_t byteArraySize = RoundUp( m_maxSqidi / MD_BITS_PER_BYTE, MD_BYTE_ARRAY_MIN_SIZE );
-            TByteArray_1_0 byteArray     = { byteArraySize, out.ValueByteArray };
-            typedValue.ValueByteArray    = GetCopiedByteArray( &byteArray, adapterId );
+            ret = GetDeviceInfoParamBYTEARRAY( GTDI_DEVICE_PARAM_SQIDI_MASK, m_maxSqidi, typedValue.ValueByteArray );
+        }
+        else if( name == "GtCxlMask" )
+        {
+            ret = GetDeviceInfoParamBYTEARRAY( GTDI_DEVICE_PARAM_CXL_MASK, m_maxCxl, typedValue.ValueByteArray );
         }
         else if( name == "GtCopyEngineMask" )
         {
-            ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_COPY_ENGINE_MASK, out, m_metricsDevice );
-
-            if( typedValue.ValueByteArray != nullptr )
-            {
-                DeleteByteArray( typedValue.ValueByteArray, adapterId );
-            }
-
-            const uint32_t byteArraySize = RoundUp( m_maxCopyEngine / MD_BITS_PER_BYTE, MD_BYTE_ARRAY_MIN_SIZE );
-            TByteArray_1_0 byteArray     = { byteArraySize, out.ValueByteArray };
-            typedValue.ValueByteArray    = GetCopiedByteArray( &byteArray, adapterId );
+            ret = GetDeviceInfoParamBYTEARRAY( GTDI_DEVICE_PARAM_COPY_ENGINE_MASK, m_maxCopyEngine, typedValue.ValueByteArray );
         }
         else if( name == "ColorPipeTotalCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_COLOR_PIPE_TOTAL_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_COLOR_PIPE_TOTAL_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "DepthPipeTotalCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_DEPTH_PIPE_TOTAL_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_DEPTH_PIPE_TOTAL_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "GeometryPipeTotalCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_GEOMETRY_PIPE_TOTAL_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_GEOMETRY_PIPE_TOTAL_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "VectorEngineGrfBlocksCount" )
         {
-            ret                    = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_VECTOR_ENGINE_GRF_BLOCKS_COUNT, out, m_metricsDevice );
-            typedValue.ValueUInt32 = out.ValueUint32;
+            ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_VECTOR_ENGINE_GRF_BLOCKS_COUNT, typedValue.ValueUInt32 );
         }
         else if( name == "QueryMode" )
         {
@@ -692,7 +573,9 @@ namespace MetricsDiscoveryInternal
             name == "MemoryFrequencyMHz" ||
             name == "EuDualSubslicesSlice0123Count" ||
             name == "EuSubslicesTotalCount" ||
-            name == "GtSubsliceMask" )
+            name == "GtSubsliceMask" ||
+            name == "MemoryPeakThroghputMB" ||
+            name == "ApertureSize" )
         {
             MD_LOG_A( adapterId, LOG_DEBUG, "Legacy symbol name is not supported: %.*s", static_cast<uint32_t>( name.length() ), name.data() );
             return false;
@@ -702,8 +585,10 @@ namespace MetricsDiscoveryInternal
         bool isNewTermUsed              = false;
         bool isOamSupported             = false;
         bool isL3BankSupported          = false;
+        bool isQueryModeSupported       = false;
         bool isXe2Plus                  = false;
         bool isXe3pPlus                 = false;
+        bool isSqidiSupported           = false; // Xe2-Xe3 only, Xe3p+ uses CXL instead
 
         switch( platformIndex )
         {
@@ -738,6 +623,8 @@ namespace MetricsDiscoveryInternal
                 isOamSupported             = true;
                 isL3BankSupported          = true;
                 isXe2Plus                  = true;
+                isSqidiSupported           = true;
+                isQueryModeSupported       = true;
                 break;
 
             case GENERATION_NVLP:
@@ -747,21 +634,25 @@ namespace MetricsDiscoveryInternal
                 isOamSupported             = true;
                 isL3BankSupported          = true;
                 isXe2Plus                  = true;
+                isQueryModeSupported       = true;
                 break;
 
             case GENERATION_CRI:
-                isXe3pPlus        = true;
-                isNewTermUsed     = true;
-                isOamSupported    = true;
-                isL3BankSupported = true;
-                isXe2Plus         = true;
+                isXe3pPlus           = true;
+                isNewTermUsed        = true;
+                isOamSupported       = true;
+                isL3BankSupported    = true;
+                isXe2Plus            = true;
+                isQueryModeSupported = true;
                 break;
 
             case GENERATION_LNL:
-                isNewTermUsed     = true;
-                isOamSupported    = true;
-                isL3BankSupported = true;
-                isXe2Plus         = true;
+                isNewTermUsed        = true;
+                isOamSupported       = true;
+                isL3BankSupported    = true;
+                isXe2Plus            = true;
+                isSqidiSupported     = true;
+                isQueryModeSupported = true;
                 break;
 
             default:
@@ -787,15 +678,18 @@ namespace MetricsDiscoveryInternal
             return isL3BankSupported;
         }
 
+        if( name == "QueryMode" )
+        {
+            MD_LOG_A( adapterId, LOG_DEBUG, "Symbol name is%s supported: %.*s", isQueryModeSupported ? "" : " not", static_cast<uint32_t>( name.length() ), name.data() );
+            return isQueryModeSupported;
+        }
+
         // Xe2+ related global symbols
         if( name == "L3NodeTotalCount" ||
-            name == "SqidiTotalCount" ||
             name == "ComputeEngineTotalCount" ||
             name == "CopyEngineTotalCount" ||
-            name == "QueryMode" ||
             name == "GtL3BankMask" ||
             name == "GtL3NodeMask" ||
-            name == "GtSqidiMask" ||
             name == "GtCopyEngineMask" ||
             name == "ColorPipeTotalCount" ||
             name == "DepthPipeTotalCount" ||
@@ -805,19 +699,24 @@ namespace MetricsDiscoveryInternal
             return isXe2Plus;
         }
 
+        // Xe2-Xe3 related global symbols
+        if( name == "SqidiTotalCount" ||
+            name == "GtSqidiMask" )
+        {
+            MD_LOG_A( adapterId, LOG_DEBUG, "Symbol name is%s supported: %.*s", isSqidiSupported ? "" : " not", static_cast<uint32_t>( name.length() ), name.data() );
+            return isSqidiSupported;
+        }
+
         // Xe3p+ related global symbols
-        if( name == "VectorEngineGrfBlocksCount" )
+        if( name == "VectorEngineGrfBlocksCount" ||
+            name == "CxlTotalCount" ||
+            name == "GtCxlMask" )
         {
             MD_LOG_A( adapterId, LOG_DEBUG, "Symbol name is%s supported: %.*s", isXe3pPlus ? "" : " not", static_cast<uint32_t>( name.length() ), name.data() );
             return isXe3pPlus;
         }
 
-        if( name == "L3Size" ||
-            name == "MemoryPeakThroghputMB" ||
-            name == "ApertureSize" ||
-            name == "LLCSize" ||
-            name == "EdramSize" ||
-            name == "NumberOfShadingUnits" ||
+        if( name == "NumberOfShadingUnits" ||
             name == "NumberOfRenderOutputUnits" )
         {
             MD_LOG_A( adapterId, LOG_DEBUG, "Symbol name is%s supported: %.*s", isXe2Plus ? " not" : "", static_cast<uint32_t>( name.length() ), name.data() );
@@ -866,21 +765,120 @@ namespace MetricsDiscoveryInternal
     //     CSymbolSet
     //
     // Method:
+    //     GetDeviceInfoParamUINT32
+    //
+    // Description:
+    //     Gets 32-bit value of a given device info parameter sending escape to KMD.
+    //
+    // Input:
+    //     const GTDI_DEVICE_PARAM param - device info parameter
+    //     uint32_t&               value - output value
+    //
+    // Output:
+    //     TCompletionCode               - result of the operation
+    //
+    //////////////////////////////////////////////////////////////////////////////
+    TCompletionCode CSymbolSet::GetDeviceInfoParamUINT32( const GTDI_DEVICE_PARAM param, uint32_t& value )
+    {
+        GTDIDeviceInfoParamExtOut out    = {};
+        const TCompletionCode     result = m_driverInterface.SendDeviceInfoParamEscape( param, out, m_metricsDevice );
+        if( result == CC_OK )
+        {
+            value = out.ValueUint32;
+        }
+        return result;
+    }
+
+    //////////////////////////////////////////////////////////////////////////////
+    //
+    // Class:
+    //     CSymbolSet
+    //
+    // Method:
+    //     GetDeviceInfoParamUINT64
+    //
+    // Description:
+    //     Gets 64-bit value of a given device info parameter sending escape to KMD.
+    //
+    // Input:
+    //     const GTDI_DEVICE_PARAM param - device info parameter
+    //     uint64_t&               value - output value
+    //
+    // Output:
+    //     TCompletionCode               - result of the operation
+    //
+    //////////////////////////////////////////////////////////////////////////////
+    TCompletionCode CSymbolSet::GetDeviceInfoParamUINT64( const GTDI_DEVICE_PARAM param, uint64_t& value )
+    {
+        GTDIDeviceInfoParamExtOut out    = {};
+        const TCompletionCode     result = m_driverInterface.SendDeviceInfoParamEscape( param, out, m_metricsDevice );
+        if( result == CC_OK )
+        {
+            value = out.ValueUint64;
+        }
+        return result;
+    }
+
+    //////////////////////////////////////////////////////////////////////////////
+    //
+    // Class:
+    //     CSymbolSet
+    //
+    // Method:
+    //     GetDeviceInfoParamBYTEARRAY
+    //
+    // Description:
+    //     Gets byte array of a given device info parameter sending escape to KMD.
+    //
+    // Input:
+    //     const GTDI_DEVICE_PARAM param    - device info parameter
+    //     const uint32_t          bitCount - number of bits in the byte array
+    //     TByteArrayLatest*&      value    - output value
+    //
+    // Output:
+    //     TCompletionCode                  - result of the operation
+    //
+    //////////////////////////////////////////////////////////////////////////////
+    TCompletionCode CSymbolSet::GetDeviceInfoParamBYTEARRAY( const GTDI_DEVICE_PARAM param, const uint32_t bitCount, TByteArrayLatest*& value )
+    {
+        GTDIDeviceInfoParamExtOut out    = {};
+        const TCompletionCode     result = m_driverInterface.SendDeviceInfoParamEscape( param, out, m_metricsDevice );
+        if( result == CC_OK )
+        {
+            const uint32_t adapterId = m_metricsDevice.GetAdapter().GetAdapterId();
+            if( value != nullptr )
+            {
+                DeleteByteArray( value, adapterId );
+            }
+
+            const uint32_t byteArraySize = RoundUp( bitCount / MD_BITS_PER_BYTE, MD_BYTE_ARRAY_MIN_SIZE );
+            TByteArray_1_0 byteArray     = { byteArraySize, out.ValueByteArray };
+            value                        = GetCopiedByteArray( &byteArray, adapterId );
+        }
+        return result;
+    }
+
+    //////////////////////////////////////////////////////////////////////////////
+    //
+    // Class:
+    //     CSymbolSet
+    //
+    // Method:
     //     AddSymbolUINT32
     //
     // Description:
     //     Adds 32-bit uint32_t symbol to the symbol set.
     //
     // Input:
-    //     const char*  name       - symbol name
-    //     uint32_t     value      - symbol value
-    //     TSymbolType  symbolType - symbol type
+    //     const char*    name       - symbol name
+    //     const uint32_t value      - symbol value
+    //     TSymbolType    symbolType - symbol type
     //
     // Output:
-    //     TCompletionCode         - result of the operation
+    //     TCompletionCode           - result of the operation
     //
     //////////////////////////////////////////////////////////////////////////////
-    TCompletionCode CSymbolSet::AddSymbolUINT32( const char* name, uint32_t value, TSymbolType symbolType )
+    TCompletionCode CSymbolSet::AddSymbolUINT32( const char* name, const uint32_t value, TSymbolType symbolType )
     {
         const uint32_t adapterId = m_metricsDevice.GetAdapter().GetAdapterId();
 
@@ -906,15 +904,15 @@ namespace MetricsDiscoveryInternal
     //     Adds 64-bit uint64_t symbol to the symbol set.
     //
     // Input:
-    //     const char*  name       - symbol name
-    //     uint64_t     value      - symbol value
-    //     TSymbolType  symbolType - symbol type
+    //     const char*    name       - symbol name
+    //     const uint64_t value      - symbol value
+    //     TSymbolType    symbolType - symbol type
     //
     // Output:
-    //     TCompletionCode         - result of the operation
+    //     TCompletionCode           - result of the operation
     //
     //////////////////////////////////////////////////////////////////////////////
-    TCompletionCode CSymbolSet::AddSymbolUINT64( const char* name, uint64_t value, TSymbolType symbolType )
+    TCompletionCode CSymbolSet::AddSymbolUINT64( const char* name, const uint64_t value, TSymbolType symbolType )
     {
         const uint32_t adapterId = m_metricsDevice.GetAdapter().GetAdapterId();
 
@@ -941,88 +939,20 @@ namespace MetricsDiscoveryInternal
     //
     // Input:
     //     const char*  name       - symbol name
-    //     bool         value      - symbol value
+    //     const bool   value      - symbol value
     //     TSymbolType  symbolType - symbol type
     //
     // Output:
     //     TCompletionCode         - result of the operation
     //
     //////////////////////////////////////////////////////////////////////////////
-    TCompletionCode CSymbolSet::AddSymbolBOOL( const char* name, bool value, TSymbolType symbolType )
+    TCompletionCode CSymbolSet::AddSymbolBOOL( const char* name, const bool value, TSymbolType symbolType )
     {
         const uint32_t adapterId = m_metricsDevice.GetAdapter().GetAdapterId();
 
         TTypedValue_1_0 typedValue = {};
         typedValue.ValueType       = VALUE_TYPE_BOOL;
         typedValue.ValueBool       = value;
-
-        const auto ret = AddSymbol( name, typedValue, symbolType );
-
-        MD_CHECK_CC_MSG_A( adapterId, ret, "Failed to add global symbol: %s, ret: %d", name, ret );
-        return ret;
-    }
-
-    //////////////////////////////////////////////////////////////////////////////
-    //
-    // Class:
-    //     CSymbolSet
-    //
-    // Method:
-    //     AddSymbolFLOAT
-    //
-    // Description:
-    //     Adds float symbol to the symbol set.
-    //
-    // Input:
-    //     const char* name       - symbol name
-    //     float       value      - symbol value
-    //     TSymbolType symbolType - symbol type
-    //
-    // Output:
-    //     TCompletionCode        - result of the operation
-    //
-    //////////////////////////////////////////////////////////////////////////////
-    TCompletionCode CSymbolSet::AddSymbolFLOAT( const char* name, float value, TSymbolType symbolType )
-    {
-        const uint32_t adapterId = m_metricsDevice.GetAdapter().GetAdapterId();
-
-        TTypedValue_1_0 typedValue = {};
-        typedValue.ValueType       = VALUE_TYPE_FLOAT;
-        typedValue.ValueFloat      = value;
-
-        const auto ret = AddSymbol( name, typedValue, symbolType );
-
-        MD_CHECK_CC_MSG_A( adapterId, ret, "Failed to add global symbol: %s, ret: %d", name, ret );
-        return ret;
-    }
-
-    //////////////////////////////////////////////////////////////////////////////
-    //
-    // Class:
-    //     CSymbolSet
-    //
-    // Method:
-    //     AddSymbolCSTRING
-    //
-    // Description:
-    //     Adds cstring symbol to the symbol set.
-    //
-    // Input:
-    //     const char* name       - symbol name
-    //     const char* value      - symbol value
-    //     TSymbolType symbolType - symbol type
-    //
-    // Output:
-    //     TCompletionCode        - result of the operation
-    //
-    //////////////////////////////////////////////////////////////////////////////
-    TCompletionCode CSymbolSet::AddSymbolCSTRING( const char* name, char* value, TSymbolType symbolType )
-    {
-        const uint32_t adapterId = m_metricsDevice.GetAdapter().GetAdapterId();
-
-        TTypedValue_1_0 typedValue = {};
-        typedValue.ValueType       = VALUE_TYPE_CSTRING;
-        typedValue.ValueCString    = value;
 
         const auto ret = AddSymbol( name, typedValue, symbolType );
 
@@ -1183,22 +1113,18 @@ namespace MetricsDiscoveryInternal
     ///////////////////////////////////////////////////////////////////////////////
     TCompletionCode CSymbolSet::DetectMaxSlicesInfo()
     {
-        TCompletionCode           ret           = CC_OK;
-        GTDIDeviceInfoParamExtOut out           = {};
-        const uint32_t            adapterId     = m_metricsDevice.GetAdapter().GetAdapterId();
-        const uint32_t            platformIndex = m_metricsDevice.GetPlatformIndex();
+        TCompletionCode ret           = CC_OK;
+        const uint32_t  adapterId     = m_metricsDevice.GetAdapter().GetAdapterId();
+        const uint32_t  platformIndex = m_metricsDevice.GetPlatformIndex();
 
-        ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_MAX_SLICE, out, m_metricsDevice );
+        ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_MAX_SLICE, m_maxSlice );
         MD_CHECK_CC_RET_A( adapterId, ret )
-        m_maxSlice = out.ValueUint32;
 
-        ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_MAX_SUBSLICE_PER_SLICE, out, m_metricsDevice );
+        ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_MAX_SUBSLICE_PER_SLICE, m_maxSubslicePerSlice );
         MD_CHECK_CC_RET_A( adapterId, ret )
-        m_maxSubslicePerSlice = out.ValueUint32;
 
-        ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_MAX_DUALSUBSLICE_PER_SLICE, out, m_metricsDevice );
+        ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_MAX_DUALSUBSLICE_PER_SLICE, m_maxDualSubslicePerSlice );
         MD_CHECK_CC_RET_A( adapterId, ret )
-        m_maxDualSubslicePerSlice = out.ValueUint32;
 
         switch( platformIndex )
         {
@@ -1206,24 +1132,36 @@ namespace MetricsDiscoveryInternal
             case GENERATION_LNL:
             case GENERATION_PTL:
             case GENERATION_NVL:
+            {
+                ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_MAX_L3_NODE, m_maxL3Node );
+                MD_CHECK_CC_RET_A( adapterId, ret )
+
+                ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_MAX_L3_BANK_PER_L3_NODE, m_maxL3BankPerL3Node );
+                MD_CHECK_CC_RET_A( adapterId, ret )
+
+                ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_MAX_COPY_ENGINE, m_maxCopyEngine );
+                MD_CHECK_CC_RET_A( adapterId, ret )
+
+                ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_MAX_SQIDI, m_maxSqidi );
+                MD_CHECK_CC_RET_A( adapterId, ret )
+
+                break;
+            }
+
             case GENERATION_NVLP:
             case GENERATION_CRI:
             {
-                ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_MAX_L3_NODE, out, m_metricsDevice );
+                ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_MAX_L3_NODE, m_maxL3Node );
                 MD_CHECK_CC_RET_A( adapterId, ret )
-                m_maxL3Node = out.ValueUint32;
 
-                ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_MAX_L3_BANK_PER_L3_NODE, out, m_metricsDevice );
+                ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_MAX_L3_BANK_PER_L3_NODE, m_maxL3BankPerL3Node );
                 MD_CHECK_CC_RET_A( adapterId, ret )
-                m_maxL3BankPerL3Node = out.ValueUint32;
 
-                ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_MAX_COPY_ENGINE, out, m_metricsDevice );
+                ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_MAX_COPY_ENGINE, m_maxCopyEngine );
                 MD_CHECK_CC_RET_A( adapterId, ret )
-                m_maxCopyEngine = out.ValueUint32;
 
-                ret = m_driverInterface.SendDeviceInfoParamEscape( GTDI_DEVICE_PARAM_MAX_SQIDI, out, m_metricsDevice );
+                ret = GetDeviceInfoParamUINT32( GTDI_DEVICE_PARAM_MAX_CXL, m_maxCxl );
                 MD_CHECK_CC_RET_A( adapterId, ret )
-                m_maxSqidi = out.ValueUint32;
 
                 break;
             }
@@ -1428,6 +1366,22 @@ namespace MetricsDiscoveryInternal
                 }
             }
         }
+        else if( name == "GtCxlMask" )
+        {
+            const uint32_t maxCxl = ( std::min )( maskSize * MD_BITS_PER_BYTE, m_maxCxl );
+
+            for( uint32_t i = 0; i < maxCxl; ++i )
+            {
+                const uint32_t currentByte = ( i ) / MD_BITS_PER_BYTE;
+                const uint32_t currentBit  = ( i ) % MD_BITS_PER_BYTE;
+
+                if( mask[currentByte] & MD_BIT( currentBit ) )
+                {
+                    std::string dynamicSymbolName = "GtCxl" + std::to_string( i );
+                    AddSymbol( dynamicSymbolName.c_str(), boolValue, SYMBOL_TYPE_IMMEDIATE );
+                }
+            }
+        }
         else if( name == "GtCopyEngineMask" )
         {
             const uint32_t maxCopyEngine = ( std::min )( maskSize * MD_BITS_PER_BYTE, m_maxCopyEngine );
@@ -1565,6 +1519,23 @@ namespace MetricsDiscoveryInternal
             const uint32_t maxSqidi = ( std::min )( maskSize * MD_BITS_PER_BYTE, m_maxSqidi );
 
             for( uint32_t i = 0; i < maxSqidi; ++i )
+            {
+                const uint32_t currentByte = i / MD_BITS_PER_BYTE;
+                const uint32_t currentBit  = i % MD_BITS_PER_BYTE;
+
+                if( mask[currentByte] & MD_BIT( currentBit ) )
+                {
+                    localValidValues[index].ValueType   = VALUE_TYPE_UINT32;
+                    localValidValues[index].ValueUInt32 = i;
+                    ++index;
+                }
+            }
+        }
+        else if( name == "GtCxlMask" )
+        {
+            const uint32_t maxCxl = ( std::min )( maskSize * MD_BITS_PER_BYTE, m_maxCxl );
+
+            for( uint32_t i = 0; i < maxCxl; ++i )
             {
                 const uint32_t currentByte = i / MD_BITS_PER_BYTE;
                 const uint32_t currentBit  = i % MD_BITS_PER_BYTE;

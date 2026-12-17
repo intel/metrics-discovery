@@ -15,10 +15,8 @@ SPDX-License-Identifier: MIT
 #include "md_types.h"
 #include "md_metric_prototype_manager.h"
 
-#include <cstdio>
 #include <vector>
 #include <list>
-#include <functional>
 
 #define MD_METRIC_GROUP_NAME_LEVEL_MAX 3
 

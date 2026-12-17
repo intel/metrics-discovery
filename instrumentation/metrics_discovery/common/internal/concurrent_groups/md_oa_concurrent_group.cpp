@@ -21,6 +21,8 @@ SPDX-License-Identifier: MIT
 #include "md_driver_ifc.h"
 #include "md_utils.h"
 
+#include <algorithm>
+
 #define DX9_FOURCC              "GPAV"
 #define DX9_QUERY_ID            0
 #define DX10_COUNTER_QUERY_ID   0x40000000
@@ -941,7 +943,7 @@ namespace MetricsDiscoveryInternal
     //
     //////////////////////////////////////////////////////////////////////////////
     COAConcurrentGroup::COAConcurrentGroup( CMetricsDevice& device, const char* name, const char* description, const uint32_t measurementTypeMask )
-        : COAConcurrentGroup( device, name, description, measurementTypeMask, STREAM_TYPE_OA, GTDI_OA_BUFFER_TYPE_DEFAULT )
+        : COAConcurrentGroup( device, name, description, measurementTypeMask, STREAM_TYPE_OA, GTDI_OA_BUFFER_TYPE_OA )
     {
     }
 

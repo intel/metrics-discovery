@@ -13,7 +13,6 @@ SPDX-License-Identifier: MIT
 #pragma once
 
 #include "md_events.h"
-#include "md_metrics_device.h"
 #include "md_register_manager.h"
 
 #include <sstream>
@@ -26,8 +25,11 @@ namespace MetricsDiscoveryInternal
     ///////////////////////////////////////////////////////////////////////////////
     // Forward declarations:                                                     //
     ///////////////////////////////////////////////////////////////////////////////
+    class CConcurrentGroup;
     class CMetric;
     class CMetricPrototype;
+    class CMetricSet;
+    class CMetricsDevice;
 
     ///////////////////////////////////////////////////////////////////////////////
     // Metric prototype manager types:                                           //
@@ -135,6 +137,8 @@ namespace MetricsDiscoveryInternal
 
         // Static members:
         static constexpr bool     m_isOa                        = ( managerType == METRIC_PROTOTYPE_MANAGER_TYPE_OA );
+        static constexpr bool     m_isMert                      = ( managerType == METRIC_PROTOTYPE_MANAGER_TYPE_OAMERT );
+        static constexpr bool     m_isLatencySupported          = m_isOa || m_isMert;
         static constexpr uint32_t m_snapshotReportOffsetStart   = 32;              // header size: 32 bytes.
         static constexpr uint32_t m_deltaReportOffsetStart      = m_isOa ? 16 : 0; // header size: 16 bytes.
         static constexpr uint32_t m_maxPesCount                 = m_isOa ? 64 : 8;

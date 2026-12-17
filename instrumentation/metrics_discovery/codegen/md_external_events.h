@@ -18,8 +18,8 @@ SPDX-License-Identifier: MIT
 
 struct ExternalEvents
 {
-    static const char archEvents[43831];
-    static const char hwEvents[59601];
+    static const char archEvents[44476];
+    static const char hwEvents[60217];
 };
 
 #endif
@@ -48,7 +48,7 @@ struct ExternalEventsMert
 
 struct ExternalEventsWorkarounds
 {
-    static const char workarounds[559];
+    static const char workarounds[592];
 };
 
 #endif

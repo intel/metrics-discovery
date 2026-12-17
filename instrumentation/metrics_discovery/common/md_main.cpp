@@ -14,8 +14,6 @@ SPDX-License-Identifier: MIT
 #include "md_adapter.h"
 #include "md_adapter_group.h"
 #include "md_exports.h"
-#include "md_metrics.h"
-#include "md_per_platform_preamble.h"
 #include "md_utils.h"
 
 using namespace MetricsDiscoveryInternal;

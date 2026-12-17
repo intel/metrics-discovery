@@ -18,6 +18,7 @@ SPDX-License-Identifier: MIT
 #include "md_driver_ifc.h"
 #include "md_utils.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace MetricsDiscoveryInternal

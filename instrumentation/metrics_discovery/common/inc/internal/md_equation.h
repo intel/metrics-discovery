@@ -14,7 +14,6 @@ SPDX-License-Identifier: MIT
 
 #include "metrics_discovery_api.h"
 
-#include <cstdio>
 #include <vector>
 
 using namespace MetricsDiscovery;

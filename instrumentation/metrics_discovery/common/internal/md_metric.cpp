@@ -17,8 +17,6 @@ SPDX-License-Identifier: MIT
 
 #include "md_utils.h"
 
-#include <cstring>
-
 namespace MetricsDiscoveryInternal
 {
 

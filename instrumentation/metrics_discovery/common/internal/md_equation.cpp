@@ -461,6 +461,7 @@ namespace MetricsDiscoveryInternal
                             ( strstr( element.SymbolName, "GtL3Bank" ) != nullptr ) ||
                             ( strstr( element.SymbolName, "GtL3Node" ) != nullptr ) ||
                             ( strstr( element.SymbolName, "GtSqidi" ) != nullptr ) ||
+                            ( strstr( element.SymbolName, "GtCxl" ) != nullptr ) ||
                             ( strstr( element.SymbolName, "GtCopyEngine" ) != nullptr ) ) &&
                         ( strstr( element.SymbolName, "Mask" ) == nullptr );
 

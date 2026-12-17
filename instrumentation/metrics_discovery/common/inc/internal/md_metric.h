@@ -12,9 +12,7 @@ SPDX-License-Identifier: MIT
 
 #pragma once
 
-#include "md_types.h"
-
-#include <cstdio>
+#include "metrics_discovery_api.h"
 
 using namespace MetricsDiscovery;
 
@@ -23,6 +21,7 @@ namespace MetricsDiscoveryInternal
     ///////////////////////////////////////////////////////////////////////////////
     // Forward declarations:                                                     //
     ///////////////////////////////////////////////////////////////////////////////
+    class CEquation;
     class CMetricsDevice;
 
     //////////////////////////////////////////////////////////////////////////////

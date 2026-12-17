@@ -12,10 +12,8 @@ SPDX-License-Identifier: MIT
 
 #pragma once
 
-#include "metrics_discovery_internal_api.h"
 #include "md_types.h"
 
-#include <cstdio>
 #include <vector>
 #include <list>
 #include <string>

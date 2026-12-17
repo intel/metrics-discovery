@@ -3332,15 +3332,17 @@ namespace MetricsDiscoveryInternal
     //////////////////////////////////////////////////////////////////////////////
     TCompletionCode CMetricSet::AddDefaultMetrics()
     {
-        const uint32_t adapterId = m_device.GetAdapter().GetAdapterId();
+        const uint32_t adapterId     = m_device.GetAdapter().GetAdapterId();
+        const uint32_t platformIndex = m_device.GetPlatformIndex();
 
-        const bool isXe2PlusPlatform =
-            IsPlatformPresentInMask( m_platformMask, GENERATION_BMG, adapterId ) ||
-            IsPlatformPresentInMask( m_platformMask, GENERATION_LNL, adapterId ) ||
-            IsPlatformPresentInMask( m_platformMask, GENERATION_PTL, adapterId ) ||
-            IsPlatformPresentInMask( m_platformMask, GENERATION_NVL, adapterId ) ||
-            IsPlatformPresentInMask( m_platformMask, GENERATION_NVLP, adapterId ) ||
-            IsPlatformPresentInMask( m_platformMask, GENERATION_CRI, adapterId );
+        const bool isXe2Plus = IsPlatformMatch(
+            platformIndex,
+            GENERATION_BMG,
+            GENERATION_LNL,
+            GENERATION_PTL,
+            GENERATION_NVL,
+            GENERATION_NVLP,
+            GENERATION_CRI );
 
         const uint32_t apiMask = ( m_prototypeManagerType != METRIC_PROTOTYPE_MANAGER_TYPE_OA )
             ? API_TYPE_IOSTREAM
@@ -3352,9 +3354,9 @@ namespace MetricsDiscoveryInternal
         metric = AddMetric( "GpuTime", "GPU Time Elapsed", "Time elapsed on the GPU during the measurement.", "GPU", 0, USAGE_FLAG_TIER_1 | USAGE_FLAG_FRAME | USAGE_FLAG_BATCH | USAGE_FLAG_DRAW, apiMask, METRIC_TYPE_DURATION, RESULT_UINT64, "ns", 0, 0, HW_UNIT_GPU, nullptr, nullptr, "oa.fixed", metricIndex++, true );
         MD_CHECK_PTR_RET_A( adapterId, metric, CC_ERROR_NO_MEMORY );
 
-        if( isXe2PlusPlatform )
+        if( isXe2Plus )
         {
-            if( m_reportType == OA_REPORT_TYPE_128B_MERT_PEC8 || m_reportType == OA_REPORT_TYPE_192B_MERT_PEC8LL )
+            if( platformIndex == GENERATION_CRI && ( m_reportType == OA_REPORT_TYPE_128B_MERT_PEC8 || m_reportType == OA_REPORT_TYPE_192B_MERT_PEC8LL ) )
             {
                 MD_CHECK_CC( metric->SetSnapshotReportReadEquation( "qw@0x08 10000 UMUL $GpuTimestampFrequency 50000 UDIV UDIV", m_params.RawReportSize ) );
             }

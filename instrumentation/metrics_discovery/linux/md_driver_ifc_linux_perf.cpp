@@ -14,28 +14,17 @@ SPDX-License-Identifier: MIT
 #include "md_driver_ifc_linux_perf.h"
 #include "md_adapter.h"
 #include "md_metrics_device.h"
-#include "md_oa_concurrent_group.h"
 #include "md_metric_set.h"
+#include "md_oa_concurrent_group.h"
 #include "md_utils.h"
 
-#include <cmath>
 #include <cstring>
-#include <inttypes.h> // for PRIu64 (printing uint64_t)
-#include <errno.h>
-#include <array>
 #include <vector>
 #include <string>
 #include <functional> // for std::hash
 #include <algorithm>  // for std::find, std::remove
-#include <iomanip>
-#include <sstream>
-#include <regex>
 
-#include <sys/stat.h>
-#include <sys/sysmacros.h> // for major, minor
-#include <fcntl.h>
-#include <dirent.h>
-#include <poll.h>
+#include <errno.h>
 #include <unistd.h> // close, write, read
 
 using namespace MetricsDiscovery;
@@ -598,7 +587,7 @@ namespace MetricsDiscoveryInternal
 
             for( uint32_t j = 0; j < engines.size(); ++j )
             {
-                auto engine = engines[j];
+                const auto& engine = engines[j];
 
                 if( engine.oa_unit_id == MD_OA_UNIT_ID_UNKNOWN )
                 {
@@ -667,9 +656,9 @@ namespace MetricsDiscoveryInternal
 
         for( uint32_t i = 0; i < distances.size(); ++i )
         {
-            auto       engine        = distances[i].engine;
-            const bool validDistance = distances[i].distance == 0;
-            const bool newDevice     = ( i > 0 ) && ( distances[i].region.memory_instance != distances[i - 1].region.memory_instance );
+            const auto& engine        = distances[i].engine;
+            const bool  validDistance = distances[i].distance == 0;
+            const bool  newDevice     = ( i > 0 ) && ( distances[i].region.memory_instance != distances[i - 1].region.memory_instance );
 
             if( ( i == 0 ) || newDevice )
             {
@@ -818,7 +807,7 @@ namespace MetricsDiscoveryInternal
         const bool            isOamRequested         = IsOamRequested( oaReportType );
         auto&                 metricsDevice          = oaConcurrentGroup.GetMetricsDevice();
         const uint32_t        subDeviceIndex         = metricsDevice.GetSubDeviceIndex();
-        auto                  subDevices             = metricsDevice.GetAdapter().GetSubDevices();
+        auto&                 subDevices             = metricsDevice.GetAdapter().GetSubDevices();
         auto                  engine                 = TEngineParamsLatest{};
         auto                  param                  = drm_i915_perf_open_param{};
         std::vector<uint64_t> properties             = {};
@@ -1528,8 +1517,8 @@ namespace MetricsDiscoveryInternal
             return GetQueryTopologyInfo( buffer );
         }
 
-        auto subDevices = metricsDevice.GetAdapter().GetSubDevices();
-        auto engine     = TEngineParamsLatest{};
+        auto& subDevices = metricsDevice.GetAdapter().GetSubDevices();
+        auto  engine     = TEngineParamsLatest{};
 
         // Obtain sub device engines.
         ret = subDevices.GetTbsEngineParams( subDeviceIndex, engine );
@@ -2003,8 +1992,8 @@ namespace MetricsDiscoveryInternal
 
         auto updatedInstance = incrementProperty( PRELIM_DRM_I915_PERF_PROP_OA_ENGINE_INSTANCE );
 
-        auto subDevices     = metricsDevice.GetAdapter().GetSubDevices();
-        auto subDeviceIndex = metricsDevice.GetSubDeviceIndex();
+        auto& subDevices     = metricsDevice.GetAdapter().GetSubDevices();
+        auto  subDeviceIndex = metricsDevice.GetSubDeviceIndex();
 
         auto subDeviceParams = TSubDeviceParamsLatest{};
         auto result          = subDevices.GetSubDeviceParams( subDeviceIndex, subDeviceParams );
@@ -2458,7 +2447,7 @@ namespace MetricsDiscoveryInternal
 
         if( IsOamSupported() && IsSubDeviceSupported() )
         {
-            auto           subDevices              = metricsDevice.GetAdapter().GetSubDevices();
+            auto&          subDevices              = metricsDevice.GetAdapter().GetSubDevices();
             const uint32_t subDeviceIndex          = metricsDevice.GetSubDeviceIndex();
             const uint32_t videoEnhanceEngineCount = subDevices.GetClassInstancesCount( subDeviceIndex, I915_ENGINE_CLASS_VIDEO_ENHANCE );
 
@@ -2498,7 +2487,7 @@ namespace MetricsDiscoveryInternal
 
         if( IsOamSupported() && IsSubDeviceSupported() )
         {
-            auto           subDevices              = metricsDevice.GetAdapter().GetSubDevices();
+            auto&          subDevices              = metricsDevice.GetAdapter().GetSubDevices();
             const uint32_t subDeviceIndex          = metricsDevice.GetSubDeviceIndex();
             const uint32_t videoEnhanceEngineCount = subDevices.GetClassInstancesCount( subDeviceIndex, I915_ENGINE_CLASS_VIDEO_ENHANCE );
 

@@ -75,7 +75,7 @@ namespace MetricsDiscoveryInternal
         {
             return CC_ERROR_NOT_SUPPORTED;
         };
-        virtual TCompletionCode GetMaxMinOaBufferSize( [[maybe_unused]] const GTDI_OA_BUFFER_TYPE oaBufferType, [[maybe_unused]] const GTDI_DEVICE_PARAM param, [[maybe_unused]] GTDIDeviceInfoParamExtOut& out, [[maybe_unused]] CMetricsDevice& metricsDevice ) final
+        virtual TCompletionCode GetMaxMinOaBufferSize( [[maybe_unused]] const GTDI_OA_BUFFER_TYPE oaBufferType, [[maybe_unused]] const GTDI_DEVICE_PARAM param, [[maybe_unused]] uint32_t& value, [[maybe_unused]] CMetricsDevice& metricsDevice ) final
         {
             return CC_ERROR_NOT_SUPPORTED;
         };

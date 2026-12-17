@@ -14,9 +14,7 @@ SPDX-License-Identifier: MIT
 #include "md_adapter.h"
 #include "md_metrics_device.h"
 #include "md_metric_set.h"
-#include "md_metrics.h"
 #include "md_information.h"
-#include "md_equation.h"
 #include "md_metrics_calculator.h"
 #include "md_types.h"
 #include "md_utils.h"
@@ -26,7 +24,9 @@ SPDX-License-Identifier: MIT
 
 namespace MetricsDiscoveryInternal
 {
-    // Forward declarations //
+    ///////////////////////////////////////////////////////////////////////////////
+    // Forward declarations:                                                     //
+    ///////////////////////////////////////////////////////////////////////////////
     template <>
     int32_t CMetricsCalculationManager<MEASUREMENT_TYPE_SNAPSHOT_IO>::GetInformationIndex( const char* symbolName, CMetricSet* metricSet );
 

@@ -14,7 +14,6 @@ SPDX-License-Identifier: MIT
 
 #include "md_types.h"
 
-#include <cstdio>
 #include <vector>
 #include <list>
 

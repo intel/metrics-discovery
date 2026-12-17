@@ -14,8 +14,6 @@ SPDX-License-Identifier: MIT
 
 #include "metrics_discovery_api.h"
 
-#include <stack>
-
 #define MD_SAVED_REPORT_NUMBER        0xFFFFFFFF
 #define MD_REPORT_ID_SKIP_CALCULATION 2048
 
@@ -23,7 +21,9 @@ using namespace MetricsDiscovery;
 
 namespace MetricsDiscoveryInternal
 {
-    // Forward declarations //
+    ///////////////////////////////////////////////////////////////////////////////
+    // Forward declarations:                                                     //
+    ///////////////////////////////////////////////////////////////////////////////
     class CMetricsDevice;
     class CMetricSet;
     class CEquation;

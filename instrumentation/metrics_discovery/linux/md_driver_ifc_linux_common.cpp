@@ -28,11 +28,8 @@ SPDX-License-Identifier: MIT
 #include <string>
 #include <functional> // for std::hash
 #include <algorithm>  // for std::find, std::remove
-#include <iomanip>
-#include <sstream>
-#include <regex>
 #include <limits>
-#include <unordered_map>
+#include <map>
 
 #include <sys/stat.h>
 #include <sys/sysmacros.h> // for major, minor
@@ -814,14 +811,6 @@ namespace MetricsDiscoveryInternal
                 break;
             }
 
-            case GTDI_DEVICE_PARAM_DRAM_PEAK_THROUGHTPUT:
-                ret = CC_ERROR_NOT_SUPPORTED;
-                break;
-
-            case GTDI_DEVICE_PARAM_DRAM_FREQUENCY:
-                ret = CC_ERROR_NOT_SUPPORTED;
-                break;
-
             case GTDI_DEVICE_PARAM_GPU_CORE_MIN_FREQUENCY:
             case GTDI_DEVICE_PARAM_GPU_CORE_MAX_FREQUENCY:
             case GTDI_DEVICE_PARAM_GPU_CORE_FREQUENCY:
@@ -917,10 +906,6 @@ namespace MetricsDiscoveryInternal
                 break;
             }
 
-            case GTDI_DEVICE_PARAM_APERTURE_SIZE:
-                ret = CC_ERROR_NOT_SUPPORTED;
-                break;
-
             case GTDI_DEVICE_PARAM_CAPABILITIES:
                 ret = CC_ERROR_NOT_SUPPORTED;
                 break;
@@ -949,19 +934,6 @@ namespace MetricsDiscoveryInternal
                 out.ValueUint64 = gpuTimestampFrequency;
                 break;
             }
-
-            case GTDI_DEVICE_PARAM_EDRAM_SIZE:
-                ret = CC_ERROR_NOT_SUPPORTED;
-                // It probably could be read from DebugFs i915_llc
-                break;
-
-            case GTDI_DEVICE_PARAM_LLC_SIZE:
-                ret = CC_ERROR_NOT_SUPPORTED;
-                break;
-
-            case GTDI_DEVICE_PARAM_L3_SIZE:
-                ret = CC_ERROR_NOT_SUPPORTED;
-                break;
 
             case GTDI_DEVICE_PARAM_GPU_TIMESTAMP:
                 ret = CC_ERROR_NOT_SUPPORTED;
@@ -1002,6 +974,7 @@ namespace MetricsDiscoveryInternal
             }
 
             case GTDI_DEVICE_PARAM_SQIDI_TOTAL_COUNT:
+            case GTDI_DEVICE_PARAM_CXL_TOTAL_COUNT: // CXL count is the same as SQIDI count
             {
                 uint32_t sqidiCount = 0;
 
@@ -1051,6 +1024,7 @@ namespace MetricsDiscoveryInternal
 
             case GTDI_DEVICE_PARAM_L3_NODE_MASK:
             case GTDI_DEVICE_PARAM_SQIDI_MASK: // SQIDI mask is the same as L3 node mask
+            case GTDI_DEVICE_PARAM_CXL_MASK:   // CXL mask is the same as SQIDI mask
             {
                 uint64_t l3NodeMask = 0;
 
@@ -1130,6 +1104,7 @@ namespace MetricsDiscoveryInternal
                 break;
 
             case GTDI_DEVICE_PARAM_MAX_SQIDI:
+            case GTDI_DEVICE_PARAM_MAX_CXL: // CXL max count is the same as SQIDI max count
                 out.ValueType   = GTDI_DEVICE_PARAM_VALUE_TYPE_UINT32;
                 out.ValueUint32 = GetGtMaxSqidi();
                 break;
@@ -1158,16 +1133,16 @@ namespace MetricsDiscoveryInternal
     //     Return minimum or maximum oa buffer size.
     //
     // Input:
-    //     const GTDI_OA_BUFFER_TYPE  oaBufferType - oa buffer type
-    //     const GTDI_DEVICE_PARAM    param        - chosen param
-    //     GTDIDeviceInfoParamExtOut& out          - (out) escape result
-    //     CMetricsDevice&            device       - a reference to device
+    //     const GTDI_OA_BUFFER_TYPE oaBufferType - oa buffer type
+    //     const GTDI_DEVICE_PARAM   param        - chosen param
+    //     uint32_t&                 value        - output value
+    //     CMetricsDevice&           device       - a reference to device
     //
     // Output:
-    //     TCompletionCode                         - *CC_OK* means succeess
+    //     TCompletionCode                        - *CC_OK* means succeess
     //
     //////////////////////////////////////////////////////////////////////////////
-    TCompletionCode CDriverInterfaceLinuxCommon::GetMaxMinOaBufferSize( [[maybe_unused]] const GTDI_OA_BUFFER_TYPE oaBufferType, const GTDI_DEVICE_PARAM param, GTDIDeviceInfoParamExtOut& out, CMetricsDevice& device )
+    TCompletionCode CDriverInterfaceLinuxCommon::GetMaxMinOaBufferSize( [[maybe_unused]] const GTDI_OA_BUFFER_TYPE oaBufferType, const GTDI_DEVICE_PARAM param, uint32_t& value, CMetricsDevice& device )
     {
         switch( param )
         {
@@ -1179,7 +1154,13 @@ namespace MetricsDiscoveryInternal
                 return CC_ERROR_INVALID_PARAMETER;
         }
 
-        return SendDeviceInfoParamEscape( param, out, device );
+        GTDIDeviceInfoParamExtOut out = {};
+        TCompletionCode           ret = SendDeviceInfoParamEscape( param, out, device );
+        MD_CHECK_CC_RET_A( m_adapterId, ret );
+
+        value = out.ValueUint32;
+
+        return ret;
     }
 
     //////////////////////////////////////////////////////////////////////////////
@@ -1398,8 +1379,8 @@ namespace MetricsDiscoveryInternal
         *semaphore = nullptr;
 
         // Semaphores are intentionally never freed, so threads still waiting on them can't use freed memory.
-        static std::mutex                                   semaphoresMutex;
-        static std::unordered_map<std::string, CSemaphore*> semaphores;
+        static std::mutex                                      semaphoresMutex;
+        static std::map<std::string, CSemaphore*, std::less<>> semaphores; // std::less<> allows lookup by const char* without a string copy
 
         std::lock_guard<std::mutex> lock( semaphoresMutex );
 

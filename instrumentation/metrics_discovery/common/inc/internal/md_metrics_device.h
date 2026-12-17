@@ -14,6 +14,7 @@ SPDX-License-Identifier: MIT
 
 #include "md_symbol_set.h"
 
+#include <cstdio>
 #include <vector>
 
 #define MD_METRICS_FILE_KEY     "CUSTOM_METRICS_FILE\n"

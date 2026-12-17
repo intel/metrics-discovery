@@ -35,11 +35,6 @@ constexpr uint32_t MD_QUERY_API_MASK = ( API_TYPE_DX9 | API_TYPE_DX10 | API_TYPE
 namespace MetricsDiscoveryInternal
 {
     ///////////////////////////////////////////////////////////////////////////////
-    // Forward declarations:                                                     //
-    ///////////////////////////////////////////////////////////////////////////////
-    class CEquation;
-
-    ///////////////////////////////////////////////////////////////////////////////
     // OA report types:                                                          //
     ///////////////////////////////////////////////////////////////////////////////
     typedef enum EReportType
@@ -146,19 +141,6 @@ namespace MetricsDiscoveryInternal
         uint32_t    TagCount;                  // Returned tag count
         TContextTag Tags[MD_MAX_CONTEXT_TAGS]; // Returned tags
     } TGetCtxTagsIdParams;
-
-    ///////////////////////////////////////////////////////////////////////////////
-    // Same as LARGE_INTEGER, used in metric calculation:                        //
-    ///////////////////////////////////////////////////////////////////////////////
-    typedef union ULargeInteger
-    {
-        struct
-        {
-            uint32_t LowPart;
-            int32_t  HighPart;
-        } u;
-        int64_t QuadPart;
-    } TLargeInteger;
 
     ///////////////////////////////////////////////////////////////////////////////
     // API versions:                                                             //

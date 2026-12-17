@@ -219,61 +219,118 @@ namespace MetricsDiscoveryInternal
     //////////////////////////////////////////////////////////////////////////////
     void CCalculationContext::DestroyContexts()
     {
-        MD_SAFE_DELETE_ARRAY( m_calculationContext.CommonCalculationContext.DeltaValues );
-        MD_SAFE_DELETE_ARRAY( m_aggregationContext.CommonAggregationContext.RawData );
-        MD_SAFE_DELETE_ARRAY( m_aggregationContext.CommonAggregationContext.RawReportCount );
-        MD_SAFE_DELETE_ARRAY( m_aggregationContext.CommonAggregationContext.OutReportCount );
+        MD_SAFE_DELETE_ARRAY( GetCommonCalculationContext().DeltaValues );
+        DestroyAggregationContext();
+    }
 
-        if( m_type == CALCULATION_CONTEXT_TYPE_IO_STREAM )
+    //////////////////////////////////////////////////////////////////////////////
+    //
+    // Class:
+    //     CCalculationContext
+    //
+    // Method:
+    //     DestroyAggregationContext
+    //
+    // Description:
+    //     Releases all dynamically allocated memory of the aggregation context.
+    //
+    //////////////////////////////////////////////////////////////////////////////
+    void CCalculationContext::DestroyAggregationContext()
+    {
+        if( m_type == CALCULATION_CONTEXT_TYPE_QUERY )
         {
-            if( m_aggregationContext.StreamAggregationContext.InterpolatedReportPtrs )
+            TQueryAggregationContext& qa = m_aggregationContext.QueryAggregationContext;
+
+            MD_SAFE_DELETE_ARRAY( qa.RawData );
+            MD_SAFE_DELETE_ARRAY( qa.RawReportCount );
+            MD_SAFE_DELETE_ARRAY( qa.OutReportCount );
+        }
+        else if( m_type == CALCULATION_CONTEXT_TYPE_IO_STREAM )
+        {
+            TStreamAggregationContext& sa = m_aggregationContext.StreamAggregationContext;
+
+            if( sa.InterpolatedReportPtrs )
             {
-                for( uint32_t i = 0; i < m_aggregationContext.CommonAggregationContext.DataSetCount; ++i )
+                for( uint32_t i = 0; i < sa.DataSetCount; ++i )
                 {
-                    MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.InterpolatedReportPtrs[i] );
+                    MD_SAFE_DELETE_ARRAY( sa.InterpolatedReportPtrs[i] );
                 }
             }
 
-            if( m_aggregationContext.StreamAggregationContext.CachedReportPtrsBase )
+            if( sa.CachedReportPtrsBase )
             {
-                for( uint32_t i = 0; i < m_aggregationContext.CommonAggregationContext.DataSetCount; ++i )
+                for( uint32_t i = 0; i < sa.DataSetCount; ++i )
                 {
-                    MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.CachedReportPtrsBase[i] );
+                    MD_SAFE_DELETE_ARRAY( sa.CachedReportPtrsBase[i] );
                 }
             }
 
-            if( m_aggregationContext.StreamAggregationContext.PrevSavedReportPtrs )
+            if( sa.PrevSavedReportPtrs )
             {
-                for( uint32_t i = 0; i < m_aggregationContext.CommonAggregationContext.DataSetCount; ++i )
+                for( uint32_t i = 0; i < sa.DataSetCount; ++i )
                 {
-                    MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.PrevSavedReportPtrs[i] );
+                    MD_SAFE_DELETE_ARRAY( sa.PrevSavedReportPtrs[i] );
                 }
             }
 
-            if( m_aggregationContext.StreamAggregationContext.LastSavedReportPtrs )
+            if( sa.LastSavedReportPtrs )
             {
-                for( uint32_t i = 0; i < m_aggregationContext.CommonAggregationContext.DataSetCount; ++i )
+                for( uint32_t i = 0; i < sa.DataSetCount; ++i )
                 {
-                    MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.LastSavedReportPtrs[i] );
+                    MD_SAFE_DELETE_ARRAY( sa.LastSavedReportPtrs[i] );
                 }
             }
 
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.TimeWindows );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.LastRawDataPtrs );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.PrevRawDataPtrs );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.PrevSavedReportPtrs );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.LastSavedReportPtrs );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.CachedReportPtrsBase );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.CachedReportPtrs );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.InterpolatedReportPtrs );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.OutAggregatedRawDataPtr );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.CurrentTs );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.NeedReport );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.IsCachedReport );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.CachedReportPtrsSize );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.IsPrevRawDataPresent );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.IsLastRawDataPresent );
-            MD_SAFE_DELETE_ARRAY( m_aggregationContext.StreamAggregationContext.SkipReportAfterRc6 );
+            MD_SAFE_DELETE_ARRAY( sa.RawData );
+            MD_SAFE_DELETE_ARRAY( sa.RawReportCount );
+            MD_SAFE_DELETE_ARRAY( sa.OutReportCount );
+            MD_SAFE_DELETE_ARRAY( sa.TimeWindows );
+            MD_SAFE_DELETE_ARRAY( sa.LastRawDataPtrs );
+            MD_SAFE_DELETE_ARRAY( sa.PrevRawDataPtrs );
+            MD_SAFE_DELETE_ARRAY( sa.PrevSavedReportPtrs );
+            MD_SAFE_DELETE_ARRAY( sa.LastSavedReportPtrs );
+            MD_SAFE_DELETE_ARRAY( sa.CachedReportPtrsBase );
+            MD_SAFE_DELETE_ARRAY( sa.CachedReportPtrs );
+            MD_SAFE_DELETE_ARRAY( sa.InterpolatedReportPtrs );
+            MD_SAFE_DELETE_ARRAY( sa.OutAggregatedRawDataPtr );
+            MD_SAFE_DELETE_ARRAY( sa.CurrentTs );
+            MD_SAFE_DELETE_ARRAY( sa.NeedReport );
+            MD_SAFE_DELETE_ARRAY( sa.IsCachedReport );
+            MD_SAFE_DELETE_ARRAY( sa.CachedReportPtrsSize );
+            MD_SAFE_DELETE_ARRAY( sa.IsPrevRawDataPresent );
+            MD_SAFE_DELETE_ARRAY( sa.IsLastRawDataPresent );
+            MD_SAFE_DELETE_ARRAY( sa.SkipReportAfterRc6 );
+        }
+    }
+
+    //////////////////////////////////////////////////////////////////////////////
+    //
+    // Class:
+    //     CCalculationContext
+    //
+    // Method:
+    //     GetCommonCalculationContext
+    //
+    // Description:
+    //     Returns the common part of the calculation context, accessed through the
+    //     union member matching the calculation context type.
+    //
+    // Output:
+    //     TCommonCalculationContext& - common calculation context
+    //
+    //////////////////////////////////////////////////////////////////////////////
+    TCommonCalculationContext& CCalculationContext::GetCommonCalculationContext()
+    {
+        switch( m_type )
+        {
+            case CALCULATION_CONTEXT_TYPE_IO_STREAM:
+                return m_calculationContext.StreamCalculationContext;
+
+            case CALCULATION_CONTEXT_TYPE_QUERY:
+                return m_calculationContext.QueryCalculationContext;
+
+            default:
+                return m_calculationContext.CommonCalculationContext;
         }
     }
 
@@ -363,14 +420,15 @@ namespace MetricsDiscoveryInternal
 
             auto& device = devices[0].get();
 
-            TTypedValueLatest* freqValue = {};
-            freqValue                    = device.GetGlobalSymbolValueByName( "GpuTimestampFrequency" );
+            const uint32_t     platformIndex = device.GetPlatformIndex();
+            TTypedValueLatest* freqValue     = {};
+            freqValue                        = device.GetGlobalSymbolValueByName( "GpuTimestampFrequency" );
 
             MD_CHECK_PTR_RET( freqValue, CC_ERROR_INVALID_PARAMETER );
 
             // OAMERT report timestamps tick at twice GpuTimestampFrequency (see OAMERT GpuTime equations).
             const TReportType reportType            = m_metricSet->GetReportType();
-            const uint64_t    gpuTimestampFrequency = ( reportType == OA_REPORT_TYPE_128B_MERT_PEC8 || reportType == OA_REPORT_TYPE_192B_MERT_PEC8LL )
+            const uint64_t    gpuTimestampFrequency = ( platformIndex == GENERATION_CRI && ( reportType == OA_REPORT_TYPE_128B_MERT_PEC8 || reportType == OA_REPORT_TYPE_192B_MERT_PEC8LL ) )
                    ? freqValue->ValueUInt32 * 2ull
                    : freqValue->ValueUInt32;
 
@@ -547,9 +605,11 @@ namespace MetricsDiscoveryInternal
     {
         MD_LOG_ENTER();
 
+        TCommonCalculationContext& cc = GetCommonCalculationContext();
+
         if( !init )
         {
-            MD_SAFE_DELETE_ARRAY( m_calculationContext.CommonCalculationContext.DeltaValues );
+            MD_SAFE_DELETE_ARRAY( cc.DeltaValues );
             MD_LOG( LOG_DEBUG, "calculation context deinitialization" );
             MD_LOG_EXIT();
             return CC_OK;
@@ -557,12 +617,15 @@ namespace MetricsDiscoveryInternal
 
         // Initialize context
         m_calculationManager->ResetContext( m_calculationContext );
-        m_calculationContext.CommonCalculationContext.DeltaValues = new( std::nothrow ) TTypedValue_1_0[m_metricSet->GetParams()->MetricsCount];
-        MD_CHECK_PTR_RET( m_calculationContext.CommonCalculationContext.DeltaValues, CC_ERROR_NO_MEMORY );
-        m_calculationContext.CommonCalculationContext.Calculator         = m_metricsCalculator;
-        m_calculationContext.CommonCalculationContext.MetricSet          = m_metricSet;
-        m_calculationContext.CommonCalculationContext.AggregationEnabled = m_aggregationEnabled;
-        m_calculationContext.CommonCalculationContext.ConcurrentGroup    = m_metricSet->GetConcurrentGroup();
+
+        cc.DeltaValues = new( std::nothrow ) TTypedValue_1_0[m_metricSet->GetParams()->MetricsCount];
+        MD_CHECK_PTR_RET( cc.DeltaValues, CC_ERROR_NO_MEMORY );
+
+        cc.Calculator         = m_metricsCalculator;
+        cc.MetricSet          = m_metricSet;
+        cc.AggregationEnabled = m_aggregationEnabled;
+        cc.ConcurrentGroup    = m_metricSet->GetConcurrentGroup();
+
         if( m_type == CALCULATION_CONTEXT_TYPE_IO_STREAM )
         {
             m_calculationContext.StreamCalculationContext.DoContextFiltering = false;
@@ -604,43 +667,51 @@ namespace MetricsDiscoveryInternal
     {
         MD_LOG_ENTER();
 
-        TCompletionCode ret = CC_OK;
+        if( !init )
+        {
+            DestroyAggregationContext();
+            m_calculationManager->ResetContext( m_aggregationContext );
+            MD_LOG( LOG_DEBUG, "aggregation context deinitialization" );
+            MD_LOG_EXIT();
+            return CC_OK;
+        }
+
         m_calculationManager->ResetContext( m_aggregationContext );
 
-        if( init )
+        if( m_type == CALCULATION_CONTEXT_TYPE_IO_STREAM )
         {
-            m_aggregationContext.CommonAggregationContext.MetricSet     = m_metricSet;
-            m_aggregationContext.CommonAggregationContext.BaseMetricSet = m_baseMetricSet;
-            m_aggregationContext.CommonAggregationContext.DataSetCount  = m_dataSetCount;
+            TStreamAggregationContext& sa = m_aggregationContext.StreamAggregationContext;
 
-            if( m_type == CALCULATION_CONTEXT_TYPE_IO_STREAM )
-            {
-                TStreamAggregationContext& sa = m_aggregationContext.StreamAggregationContext;
-
-                sa.Calculator                  = m_metricsCalculator;
-                sa.TimeOffsets                 = m_timeOffsets;
-                sa.MaxAggregationWindowInTicks = 0;
-                sa.CalculationWindowIndex      = 0;
-                sa.NsTimeAggregationWindowStop = 0;
-                sa.NsTimeFirstReport           = 0;
-                sa.LastAggregatedTimestamp     = 0;
-                sa.IsNewCalculationWindow      = false;
-            }
-
-            if( m_calculationManager->PrepareContext( m_aggregationContext ) != CC_OK )
-            {
-                InitializeAggregationContext( false );
-                ret = CC_ERROR_GENERAL;
-            }
+            sa.MetricSet                   = m_metricSet;
+            sa.BaseMetricSet               = m_baseMetricSet;
+            sa.DataSetCount                = m_dataSetCount;
+            sa.Calculator                  = m_metricsCalculator;
+            sa.TimeOffsets                 = m_timeOffsets;
+            sa.MaxAggregationWindowInTicks = 0;
+            sa.CalculationWindowIndex      = 0;
+            sa.NsTimeAggregationWindowStop = 0;
+            sa.NsTimeFirstReport           = 0;
+            sa.LastAggregatedTimestamp     = 0;
+            sa.IsNewCalculationWindow      = false;
         }
         else
         {
-            DestroyContexts();
-            MD_LOG( LOG_DEBUG, "aggregation context deinitialization" );
+            TQueryAggregationContext& qa = m_aggregationContext.QueryAggregationContext;
+
+            qa.MetricSet     = m_metricSet;
+            qa.BaseMetricSet = m_baseMetricSet;
+            qa.DataSetCount  = m_dataSetCount;
+        }
+
+        if( m_calculationManager->PrepareContext( m_aggregationContext ) != CC_OK )
+        {
+            InitializeAggregationContext( false );
+            MD_LOG_EXIT();
+            return CC_ERROR_GENERAL;
         }
 
         MD_LOG_EXIT();
-        return ret;
+        return CC_OK;
     }
 
     //////////////////////////////////////////////////////////////////////////////
@@ -744,8 +815,10 @@ namespace MetricsDiscoveryInternal
     {
         MD_LOG_ENTER();
 
-        MD_CHECK_PTR_RET( m_calculationContext.CommonCalculationContext.Calculator, CC_ERROR_INVALID_PARAMETER );
-        MD_CHECK_PTR_RET( m_calculationContext.CommonCalculationContext.MetricSet, CC_ERROR_INVALID_PARAMETER );
+        TCommonCalculationContext& cc = GetCommonCalculationContext();
+
+        MD_CHECK_PTR_RET( cc.Calculator, CC_ERROR_INVALID_PARAMETER );
+        MD_CHECK_PTR_RET( cc.MetricSet, CC_ERROR_INVALID_PARAMETER );
         MD_CHECK_PTR_RET( rawData, CC_ERROR_INVALID_PARAMETER );
         MD_CHECK_PTR_RET( rawDataSizes, CC_ERROR_INVALID_PARAMETER );
         MD_CHECK_PTR_RET( outAggregatedRawDataSize, CC_ERROR_INVALID_PARAMETER );
@@ -902,8 +975,8 @@ namespace MetricsDiscoveryInternal
             return CC_OK;
         }
 
-        MD_CHECK_PTR_RET( m_calculationContext.CommonCalculationContext.Calculator, CC_ERROR_INVALID_PARAMETER );
-        MD_CHECK_PTR_RET( m_calculationContext.CommonCalculationContext.MetricSet, CC_ERROR_INVALID_PARAMETER );
+        MD_CHECK_PTR_RET( sa.Calculator, CC_ERROR_INVALID_PARAMETER );
+        MD_CHECK_PTR_RET( sa.MetricSet, CC_ERROR_INVALID_PARAMETER );
         MD_CHECK_PTR_RET( rawData, CC_ERROR_INVALID_PARAMETER );
         MD_CHECK_PTR_RET( rawDataSizes, CC_ERROR_INVALID_PARAMETER );
         MD_CHECK_PTR_RET( outAggregatedRawData, CC_ERROR_INVALID_PARAMETER );
@@ -1268,8 +1341,8 @@ namespace MetricsDiscoveryInternal
             return CC_OK;
         }
 
-        MD_CHECK_PTR_RET( m_calculationContext.CommonCalculationContext.Calculator, CC_ERROR_INVALID_PARAMETER );
-        MD_CHECK_PTR_RET( m_calculationContext.CommonCalculationContext.MetricSet, CC_ERROR_INVALID_PARAMETER );
+        MD_CHECK_PTR_RET( sa.Calculator, CC_ERROR_INVALID_PARAMETER );
+        MD_CHECK_PTR_RET( sa.MetricSet, CC_ERROR_INVALID_PARAMETER );
         MD_CHECK_PTR_RET( rawData, CC_ERROR_INVALID_PARAMETER );
         MD_CHECK_PTR_RET( rawDataSizes, CC_ERROR_INVALID_PARAMETER );
         MD_CHECK_PTR_RET( outAggregatedRawData, CC_ERROR_INVALID_PARAMETER );
@@ -1834,8 +1907,10 @@ namespace MetricsDiscoveryInternal
             }
         }
 
-        MD_CHECK_PTR_RET( m_calculationContext.CommonCalculationContext.Calculator, CC_ERROR_INVALID_PARAMETER );
-        MD_CHECK_PTR_RET( m_calculationContext.CommonCalculationContext.MetricSet, CC_ERROR_INVALID_PARAMETER );
+        TCommonCalculationContext& cc = GetCommonCalculationContext();
+
+        MD_CHECK_PTR_RET( cc.Calculator, CC_ERROR_INVALID_PARAMETER );
+        MD_CHECK_PTR_RET( cc.MetricSet, CC_ERROR_INVALID_PARAMETER );
         MD_CHECK_PTR_RET( rawData, CC_ERROR_INVALID_PARAMETER );
         MD_CHECK_PTR_RET( out, CC_ERROR_INVALID_PARAMETER );
 
@@ -1872,18 +1947,18 @@ namespace MetricsDiscoveryInternal
             return CC_OK;
         }
 
-        const uint32_t rawReportSize  = m_calculationContext.CommonCalculationContext.RawReportSize;
+        const uint32_t rawReportSize  = cc.RawReportSize;
         const uint32_t rawReportCount = rawDataSize / rawReportSize;
 
         // Validation
         auto ret = ValidateCalculateMetricsParams( params, rawDataSize, rawReportSize, rawReportCount, outSize, outMaxValuesSize );
         MD_CHECK_CC_RET( ret );
 
-        m_calculationContext.CommonCalculationContext.Out            = out;
-        m_calculationContext.CommonCalculationContext.OutMaxValues   = outMaxValues;
-        m_calculationContext.CommonCalculationContext.RawData        = rawData;
-        m_calculationContext.CommonCalculationContext.RawReportCount = rawReportCount;
-        m_calculationContext.CommonCalculationContext.OutReportCount = 0;
+        cc.Out            = out;
+        cc.OutMaxValues   = outMaxValues;
+        cc.RawData        = rawData;
+        cc.RawReportCount = rawReportCount;
+        cc.OutReportCount = 0;
 
         if( m_type == CALCULATION_CONTEXT_TYPE_IO_STREAM )
         {
@@ -1911,12 +1986,12 @@ namespace MetricsDiscoveryInternal
             }
         }
 
-        MD_LOG( LOG_DEBUG, "calculated %u out reports", m_calculationContext.CommonCalculationContext.OutReportCount );
+        MD_LOG( LOG_DEBUG, "calculated %u out reports", cc.OutReportCount );
         MD_LOG( LOG_DEBUG, "max values%s calculated", outMaxValues ? "" : " not" );
 
         if( outReportCount )
         {
-            *outReportCount = m_calculationContext.CommonCalculationContext.OutReportCount;
+            *outReportCount = cc.OutReportCount;
         }
 
         MD_LOG_EXIT();

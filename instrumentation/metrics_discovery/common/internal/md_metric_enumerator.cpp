@@ -443,9 +443,7 @@ namespace MetricsDiscoveryInternal
                     }
                     else if( archEventHeader[j].m_name == "Disaggregation Mode" )
                     {
-                        TDisaggregationMode mode = static_cast<TDisaggregationMode>( atoi( archEventValueString ) );
-
-                        archEvent->m_disaggregationMode = mode;
+                        archEvent->m_disaggregationMode = static_cast<TDisaggregationMode>( atoi( archEventValueString ) );
                     }
                     else if( archEventHeader[j].m_name == "Metric Type" )
                     {
@@ -526,6 +524,23 @@ namespace MetricsDiscoveryInternal
                     {
                         archEvent->m_resultUnits = archEventValueString;
                     }
+                }
+            }
+
+            // Xe3p+ platforms expose CXL instead of SQIDI global symbols.
+            if( IsPlatformMatch(
+                    m_device.GetPlatformIndex(),
+                    GENERATION_NVLP,
+                    GENERATION_CRI ) )
+            {
+                if( archEvent->m_disaggregationMode == DISAGGREGATION_MODE_SQIDI )
+                {
+                    archEvent->m_disaggregationMode = DISAGGREGATION_MODE_CXL;
+                }
+
+                if( archEvent->m_instance == "sqidi" )
+                {
+                    archEvent->m_instance = "cxl";
                 }
             }
 

@@ -23,11 +23,7 @@ set (LIB_NAME libigdmd)
 #################################################################################
 # CONFIGURE C++ STANDARD
 #################################################################################
-if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 10)
-    set (CMAKE_CXX_STANDARD 17)
-else ()
-    set (CMAKE_CXX_STANDARD 20)
-endif ()
+set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # instrumentation common settings & macros
@@ -451,7 +447,7 @@ elseif (${PLATFORM} STREQUAL linux) # linux
             -O3                 # optimize for speed with conforming optimizations
             -Werror             # treats warning as errors
             -fvisibility=hidden # hides non-exported symbols
-            -flto               # enables Link-Time Optimization (LTO) at compile-time; must be consistent with LTO at link-time
+            -flto=auto          # enables Link-Time Optimization (LTO) at compile-time; must be consistent with LTO at link-time
             -fPIC               # generates position-independent code during the compilation phase
             )
     endif ()
@@ -505,11 +501,11 @@ elseif (${PLATFORM} STREQUAL linux) # linux
         )
     if ("${TARGET_ARCH}" STREQUAL "32")
         set (COMMON_LINK_OPTIONS ${COMMON_LINK_OPTIONS}
-            LINKER:-m32 # to enable x86 build on x64 host
+            -m32 # to enable x86 build on x64 host
             )
     elseif("${TARGET_ARCH}" STREQUAL "64" AND ${HOST_ARCH} STREQUAL "32")
         set (COMMON_LINK_OPTIONS ${COMMON_LINK_OPTIONS}
-            LINKER:-m64 # to enable x64 build on x86 host
+            -m64 # to enable x64 build on x86 host
             )
     endif ()
 
@@ -517,7 +513,7 @@ elseif (${PLATFORM} STREQUAL linux) # linux
         "${BUILD_TYPE}" STREQUAL "release-internal" OR
         "${BUILD_TYPE}" STREQUAL "releaseinternal")
         set (COMMON_LINK_OPTIONS ${COMMON_LINK_OPTIONS}
-            -flto # enables Link-Time Optimization (LTO) at link-time (no "LINKER:" prefix required); must be consistent with LTO at compile-time
+            -flto=auto # enables Link-Time Optimization (LTO) at link-time (no "LINKER:" prefix required); must be consistent with LTO at compile-time; "=auto" runs LTRANS jobs in parallel (jobserver or nproc) instead of serially
             )
     endif ()
 
